@@ -1,0 +1,52 @@
+plugins {
+    id 'com.android.application'
+}
+
+android {
+    namespace 'com.mtabrzai.shootinggame'
+    compileSdk 34
+
+    defaultConfig {
+        minSdk 24
+        targetSdk 34
+        versionCode 1
+        versionName '1.0'
+        resValue 'string', 'app_name', 'Balloon Blitz'
+    }
+
+    flavorDimensions 'device'
+    productFlavors {
+        tv {
+            dimension 'device'
+            applicationId 'com.mtabrzai.shootinggame.tv'
+            resValue 'string', 'app_name', 'Balloon Blitz TV'
+        }
+        remote {
+            dimension 'device'
+            applicationId 'com.mtabrzai.shootinggame.remote'
+            resValue 'string', 'app_name', 'Balloon Blitz Remote'
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+
+    buildFeatures {
+        buildConfig true
+    }
+}
+
+// Bundle the shared web layer (repo-root public/) into the TV APK assets.
+tasks.register('copyWeb', Copy) {
+    from new File(rootDir, '../public')
+    into 'src/tv/assets/web'
+}
+tasks.named('preBuild') { dependsOn 'copyWeb' }

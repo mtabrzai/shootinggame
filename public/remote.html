@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Balloon Blitz Remote</title>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body id="remote-body">
+
+<div id="status-pill">connecting…</div>
+<div id="mini-btns">
+  <button class="mini-btn" id="btn-mute" title="mute">🔊</button>
+  <button class="mini-btn" id="btn-quit" title="disconnect">✕</button>
+</div>
+
+<!-- pairing card -->
+<div id="pair-card" hidden>
+  <div style="font-size:30px;font-weight:900;letter-spacing:3px;">BALLOON<span style="color:#ff6de1">BLITZ</span></div>
+  <div style="margin-top:6px;color:#b9c6ff;">enter the code shown on the TV</div>
+  <input id="pair-name" maxlength="14" placeholder="your name" autocomplete="off">
+  <br>
+  <input id="pair-room" maxlength="4" placeholder="CODE" autocomplete="off">
+  <br>
+  <button id="pair-go">JOIN</button>
+  <div id="pair-err"></div>
+</div>
+
+<!-- controller -->
+<div id="controller" hidden style="display:flex;flex-direction:column;align-items:center;width:100%;">
+  <div id="aim-area"><canvas id="aim-canvas"></canvas></div>
+  <div id="ctrl-row">
+    <div id="pad-left">
+      <button class="nudge" id="btn-left">◀</button>
+      <button class="nudge" id="btn-right">▶</button>
+    </div>
+    <button id="shoot">SHOOT</button>
+  </div>
+  <div id="remote-hud">
+    <span id="rh-me"></span>
+    <span id="rh-score"></span>
+    <span id="rh-wave"></span>
+    <span id="rh-lives"></span>
+  </div>
+</div>
+
+<script src="js/proto.js"></script>
+<script src="js/remote.js"></script>
+</body>
+</html>

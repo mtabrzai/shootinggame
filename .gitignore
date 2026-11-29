@@ -1,0 +1,15 @@
+.build-tools/
+android/local.properties
+android/app/build/
+android/build/
+android/.gradle/
+build/
+node_modules/
+*.keystore
+*.jks
+keystore.properties
+*.class
+out/
+.DS_Store
+android/app/src/tv/assets/
+*.idsig

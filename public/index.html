@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+<title>Balloon Blitz TV</title>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<canvas id="game"></canvas>
+
+<!-- HUD -->
+<div id="hud" hidden>
+  <div class="hud-left">
+    <div id="hud-score">0</div>
+    <div id="hud-best">BEST 0</div>
+  </div>
+  <div class="hud-mid">
+    <div id="hud-wave">WAVE 1</div>
+    <div id="hud-lives"></div>
+    <div id="hud-combo" hidden></div>
+  </div>
+  <div class="hud-right">
+    <div id="hud-players"></div>
+    <div id="hud-mute" title="mute">&#128266;</div>
+  </div>
+</div>
+
+<!-- Lobby -->
+<div id="lobby" class="overlay">
+  <div class="lobby-card">
+    <div class="logo">BALLOON<span>BLITZ</span></div>
+    <div class="logo-sub">connect your phone to play</div>
+    <div class="room-label">ROOM CODE</div>
+    <div id="room-code">····</div>
+    <div id="tv-name" class="tv-name"></div>
+    <div id="lobby-players" class="players"></div>
+    <div class="hint">Open <b>Balloon Blitz Remote</b> on your phone (same Wi-Fi),<br>it finds this TV automatically &mdash; enter the code above.<br><span class="dim">TV remote: &#9664; &#9654; aim &nbsp; OK fire &nbsp; MENU reconnect</span></div>
+  </div>
+</div>
+
+<!-- Countdown -->
+<div id="countdown" class="overlay" hidden><div id="cd-num">3</div></div>
+
+<!-- Wave banner -->
+<div id="banner" class="overlay" hidden><div id="banner-txt"></div><div id="banner-sub"></div></div>
+
+<!-- Pause -->
+<div id="pause" class="overlay" hidden><div class="panel-title">PAUSED</div><div class="hint">press OK / tap SHOOT to resume</div></div>
+
+<!-- Game over -->
+<div id="over" class="overlay" hidden>
+  <div class="over-card">
+    <div class="panel-title big">GAME OVER</div>
+    <div id="over-winner" class="over-winner"></div>
+    <div id="over-stats" class="over-stats"></div>
+    <div id="over-best" class="over-best"></div>
+    <div class="hint pulse">press OK / tap SHOOT on your phone to play again</div>
+  </div>
+</div>
+
+<!-- Manual room entry (browser dev / fallback) -->
+<div id="room-entry" class="overlay" hidden>
+  <div class="lobby-card">
+    <div class="logo">BALLOON<span>BLITZ</span></div>
+    <div class="logo-sub">enter the room code shown on the TV</div>
+    <input id="room-input" maxlength="4" placeholder="ABCD" autocomplete="off">
+    <button id="room-go">CONNECT</button>
+    <div id="room-err" class="err"></div>
+  </div>
+</div>
+
+<script src="js/proto.js"></script>
+<script src="js/game.js"></script>
+</body>
+</html>
