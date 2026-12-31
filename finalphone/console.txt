@@ -1,0 +1,11 @@
+Android 14 API 34
+tv apk 7f035d9ac8b53a91 Success
+PASS  the release TV app runs its game   ["Q4A3","Android SDK built for x86_64"]
+PASS  a wrong code is refused   "No room AAAA"
+phone apk 3268741a9cef16f1 Success
+Android's full screen hint: shown, tapping GOT IT
+PASS  the release phone app finds the TV by itself
+FAIL  tapping in the room code joins the game   ["Android SDK bu","Android SDK bu"]
+FAIL  leaning the phone turns the cannon   0
+PASS  no crashes   []
+done
