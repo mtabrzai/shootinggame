@@ -1,0 +1,45 @@
+Android 9 API 28 | size Physical size: 1920x1080 Physical density: 320 | webview versionName=66.0.3359.158
+release: Success
+Starting: Intent { cmp=com.mtabrzai.shootinggame.tv/com.mtabrzai.shootinggame.MainActivity }
+crash / console lines: 12-31 06:30:15.046  3405  3443 E AndroidRuntime: FATAL EXCEPTION: AsyncDvrDbTask-0
+12-31 06:30:15.046  3405  3443 E AndroidRuntime: Process: com.android.tv, PID: 3405
+12-31 06:30:15.046  3405  3443 E AndroidRuntime: java.lang.RuntimeException: An error occurred while executing doInBackground()
+12-31 06:30:15.046  3405  3443 E AndroidRuntime: 	at android.os.AsyncTask$3.done(AsyncTask.java:354)
+12-31 06:30:15.046  3405  3443 E AndroidRuntime: 	at java.util.concurrent.FutureTask.finishCompletion(FutureTask.java:383)
+12-31 06:30:15.046  3405  3443 E AndroidRuntime: 	at java.util.concurrent.FutureTask.setException(FutureTask.java:252)
+12-31 06:30:15.046  3405  3443 E AndroidRuntime: 	at java.util.concurrent.FutureTask.run(FutureTask.java:271)
+12-31 06:30:15.046  3405  3443 E AndroidRuntime: 	at java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1167)
+12-31 06:30:15.046  3405  3443 E AndroidRuntime: 	at java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:641)
+12-31 06:30:15.046  3405  3443 E AndroidRuntime: 	at java.lang.Thread.run(Thread.java:764)
+12-31 06:30:15.046  3405  3443 E AndroidRuntime: Caused by: android.database.sqlite.SQLiteException: no such column: failed_reason (code 1 SQLITE_ERROR): , while compiling: SELECT _id, priority, type, input_id, channel_id, program_id, program_title, start_time_utc_millis, end_time_utc_millis, season_number, episode_number, episode_title, program_description, program_long_description, program_poster_art_uri, program_thumbnail_uri, state, failed_reason, series_recording_id FROM schedules
+12-31 06:30:15.046  3405  3443 E AndroidRuntime: 	at android.database.sqlite.SQLiteConnection.nativePrepareStatement(Native Method)
+12-31 06:30:15.046  3405  3443 E AndroidRuntime: 	at android.database.sqlite.SQLiteConnection.acquirePreparedStatement(SQLiteConnection.java:903)
+12-31 06:30:15.046  3405  3443 E AndroidRuntime: 	at android.database.sqlite.SQLiteConnection.prepare(SQLiteConnection.java:514)
+12-31 06:30:15.046  3405  3443 E AndroidRuntime: 	at android.database.sqlite.SQLiteSession.prepare(SQLiteSession.java:588)
+12-31 06:30:15.046  3405  3443 E AndroidRuntime: 	at android.database.sqlite.SQLiteProgram.<init>(SQLiteProgram.java:58)
+12-31 06:30:15.046  3405  3443 E AndroidRuntime: 	at android.database.sqlite.SQLiteQuery.<init>(SQLiteQuery.java:37)
+12-31 06:30:15.046  3405  3443 E AndroidRuntime: 	at android.database.sqlite.SQLiteDirectCursorDriver.query(SQLiteDirectCursorDriver.java:46)
+12-31 06:30:15.046  3405  3443 E AndroidRuntime: 	at android.database.sqlite.SQLiteDatabase.rawQueryWithFactory(SQLiteDatabase.java:1408)
+12-31 06:30:15.046  3405  3443 E AndroidRuntime: 	at android.database.sqlite.SQLiteQueryBuilder.query(SQLiteQueryBuilder.java:399)
+12-31 06:30:15.046  3405  3443 E AndroidRuntime: 	at android.database.sqlite.SQLiteQueryBuilder.query(SQLiteQueryBuilder.java:294)
+12-31 06:30:15.046  3405  3443 E AndroidRuntime: 	at com.android.tv.dvr.provider.DvrDatabaseHelper.query(DvrDatabaseHelper.java:276)
+12-31 06:30:15.046  3405  3443 E AndroidRuntime: 	at com.android.tv.dvr.provider.AsyncDvrDbTask$AsyncDvrQueryScheduleTask.doInDvrBackground(AsyncDvrDbTask.java:128)
+12-31 06:30:15.046  3405  3443 E AndroidRuntime: 	at com.android.tv.dvr.provider.AsyncDvrDbTask$AsyncDvrQueryScheduleTask.doInDvrBackground(AsyncDvrDbTask.java:115)
+12-31 06:30:15.046  3405  3443 E AndroidRuntime: 	at com.android.tv.dvr.provider.AsyncDvrDbTask.doInBackground(AsyncDvrDbTask.java:65)
+debug: Success
+page http://127.0.0.1:8772/?room=…
+PASS  lobby shows a room code
+viewport [960,540,2,1920,"Chrome/66.0.3359.158"]
+PASS  the page is connected to the server
+PASS  QR code shown   "192.168.200.2:8772"
+pictures per second (software rendering): 17
+pixels the page itself reads back: {"game":[1920,1080,94,97,139],"qr":[630,255,255,255]}
+PASS  OK on the remote starts a game
+PASS  BACK pauses
+PASS  OK resumes
+Warning: Activity not started, its current task has been brought to the front
+PASS  going to the home screen pauses the game
+PASS  still connected after half a minute of silence
+PASS  BACK twice in the lobby leaves the app
+crash / console lines: 12-31 06:30:53.690  2589  2589 I chromium: [INFO:CONSOLE(90)] "OpaTv not found.", source: https://www.gstatic.com/opa-tv/setup/bfb50eb02e9c680a/assets/animate_v3.js (90)
+done
