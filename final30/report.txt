@@ -1,0 +1,9 @@
+Android 11 API 30
+tv apk 7f035d9ac8b53a91 Success
+PASS  the release TV app runs its game   ["ZBTA","AOSP TV on x86"]
+PASS  a wrong code is refused   "No room AAAA"
+PASS  a phone joins and starts the game
+PASS  balloons pop and score   {"score":300,"pops":11,"lives":3}
+PASS  the game waits when the phone leaves   3
+PASS  no crashes   []
+done
