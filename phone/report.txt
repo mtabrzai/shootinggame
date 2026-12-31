@@ -1,0 +1,58 @@
+Android 14 API 34 | size Physical size: 1080x2400 Physical density: 420 | webview ERR
+Success Success
+PASS  TV app runs, room code
+PASS  the phone app finds the TV by itself
+phone page http://10.0.2.16:8772/remote
+page offset 0 128
+PASS  typing the code opens the controller   ""
+rotation cur=2400x1080 mCurrentRotation=ROTATION_90 
+PASS  the controller turned sideways   "[866,412,2.625]"
+sensors 0000000000) Goldfish 3-axis Accelerometer | The Android Open Source Project | ver: 1 | type: android.sensor.accelerometer(1) | perm: n/a | flags: 0x00000050
+0x00000011) Goldfish 3-axis Accelerometer Uncalibrated | The Android Open Source Project | ver: 1 | type: android.sensor.accelerometer_uncalibrated(35) | perm: n/a | flags: 0x00000050
+0x5f676273) Gyroscope Bias (debug)    | AOSP            | ver: 1 | type: android.sensor.accelerometer(1) | perm: n/a | flags: 0x00000000
+0x5f677276) Gravity Sensor            | AOSP            | ver: 3 | type: android.sensor.gravity(9) | perm: n/a | flags: 0x00000000
+PASS  tilt: leaning right, top to the left   [30,"wanted 30","mCurrentRotation=ROTATION_90"]
+PASS  tilt: leaning left, top to the left   [-30,"wanted -30","mCurrentRotation=ROTATION_90"]
+PASS  tilt: level, half lying back   [0,"wanted 0","mCurrentRotation=ROTATION_90"]
+PASS  tilt: leaning right, top to the right   [30,"wanted 30","mCurrentRotation=ROTATION_270"]
+PASS  tilt: leaning left, top to the right   [-30,"wanted -30","mCurrentRotation=ROTATION_270"]
+tilt messages per second 23
+---- part 2: the TV is another machine (a server on the host), found by typing its address
+PASS  typed address connects (port may be left out)   "http://10.0.2.2:8772/remote"
+page is at 0,128,1080,2400 keyboard mInputShown=false
+focus right after loading: pair-name
+PASS  the first tap on a code key arrives and opens no keyboard
+PASS  a tap on the name opens the keyboard   "Sa"
+PASS  a tap on a code key puts it away
+page is at 128,0,2400,1080 keyboard mInputShown=false
+PASS  and sideways   "Sam"
+PASS  a tap on a code key puts it away sideways too
+PASS  joined the other machine
+PASS  no keyboard over the controller
+page is at 128,0,2400,1080 keyboard mInputShown=false
+PASS  the cannon on the other machine follows the phone   19
+PASS  the name arrived   "Host TV,Sam"
+PASS  SHOOT starts the game   1
+PASS  holding SHOOT keeps firing   "17 shots in 5 s"
+latency shown on the phone: Host TV  ·  597E  ·  8 ms
+PASS  the TV app is closed: the phone says so
+PASS  and opened again: the phone is back without typing anything   "Balloon Blitz dev server  room=597E\n  TV screen:  http://localhost:8772/\n  Phone"
+status Host TV  ·  597E  ·  16 ms
+PASS  one BACK does not end the game
+PASS  BACK twice returns to the TV list
+PASS  BACK there leaves the app or returns to the page
+crash / console lines: 12-31 11:30:41.928  2750  2750 I AndroidRuntime: Using default boot image
+12-31 11:30:41.928  2750  2750 I AndroidRuntime: Leaving lock profiling enabled
+12-31 11:30:46.697  2808  2808 I AndroidRuntime: Using default boot image
+12-31 11:30:46.697  2808  2808 I AndroidRuntime: Leaving lock profiling enabled
+12-31 11:31:37.237  3018  3018 I AndroidRuntime: Using default boot image
+12-31 11:31:37.237  3018  3018 I AndroidRuntime: Leaving lock profiling enabled
+12-31 11:31:48.457  3101  3101 I AndroidRuntime: Using default boot image
+12-31 11:31:48.457  3101  3101 I AndroidRuntime: Leaving lock profiling enabled
+12-31 11:32:01.643  3216  3216 I AndroidRuntime: Using default boot image
+12-31 11:32:01.643  3216  3216 I AndroidRuntime: Leaving lock profiling enabled
+12-31 11:32:17.516  3361  3361 I AndroidRuntime: Using default boot image
+12-31 11:32:17.516  3361  3361 I AndroidRuntime: Leaving lock profiling enabled
+12-31 11:32:44.330  3450  3450 I AndroidRuntime: Using default boot image
+12-31 11:32:44.330  3450  3450 I AndroidRuntime: Leaving lock profiling enabled
+done
