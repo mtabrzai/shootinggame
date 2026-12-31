@@ -1,0 +1,46 @@
+Android 7.1.1 API 25 | size Physical size: 1920x1080 Physical density: 320 | webview versionName=55.0.2883.91
+Success
+old version log: 12-31 06:23:04.840  1617  1636 E VoldConnector: Error handling '662 /cache -1 -1': java.lang.NullPointerException: Attempt to invoke virtual method 'void android.os.DropBoxManager.addText(java.lang.String, java.lang.String)' on a null object reference
+12-31 06:23:04.840  1617  1636 E VoldConnector: Error handling '662 /data -1 -1': java.lang.NullPointerException: Attempt to invoke virtual method 'void android.os.DropBoxManager.addText(java.lang.String, java.lang.String)' on a null object reference
+12-31 06:23:05.105  1617  1617 W art     : Long monitor contention with owner WifiStateMachine (1688) at boolean com.android.server.wifi.WifiNative.unloadDriverNative()(WifiNative.java:-2) waiters=0 in java.lang.String com.android.server.wifi.WifiNative.doStringCommand(java.lang.String) for 206ms
+12-31 06:23:08.411  1983  1983 E SQLiteDatabase: 	at java.lang.reflect.Method.invoke(Native Method)
+12-31 06:23:08.417  1983  1983 W System.err: 	at java.lang.reflect.Method.invoke(Native Method)
+release: Success
+Starting: Intent { cmp=com.mtabrzai.shootinggame.tv/com.mtabrzai.shootinggame.MainActivity }
+crash / console lines: 12-31 06:23:40.419  1320  1348 F libc    : Fatal signal 6 (SIGABRT), code -6 in tid 1348 (FastMixer)
+12-31 06:23:41.670  3263  3269 F libc    : Fatal signal 6 (SIGABRT), code -6 in tid 3269 (FastMixer)
+debug: Success
+page http://127.0.0.1:8772/?room=…
+FAIL  lobby shows a room code
+viewport 
+PASS  the page is connected to the server
+PASS  QR code shown
+pictures per second (software rendering): null
+FAIL  OK on the remote starts a game
+FAIL  BACK pauses
+FAIL  OK resumes
+Warning: Activity not started, its current task has been brought to the front
+FAIL  going to the home screen pauses the game
+FAIL  still connected after half a minute of silence
+PASS  BACK twice in the lobby leaves the app
+crash / console lines: 12-31 06:23:52.536  3330  3336 F libc    : Fatal signal 6 (SIGABRT), code -6 in tid 3336 (FastMixer)
+12-31 06:23:53.899  3433  3438 F libc    : Fatal signal 6 (SIGABRT), code -6 in tid 3438 (FastMixer)
+12-31 06:23:59.601  3457  3462 F libc    : Fatal signal 6 (SIGABRT), code -6 in tid 3462 (FastMixer)
+12-31 06:24:03.869  3474  3479 F libc    : Fatal signal 6 (SIGABRT), code -6 in tid 3479 (FastMixer)
+12-31 06:24:09.689  3491  3496 F libc    : Fatal signal 6 (SIGABRT), code -6 in tid 3496 (FastMixer)
+12-31 06:24:13.958  3523  3528 F libc    : Fatal signal 6 (SIGABRT), code -6 in tid 3528 (FastMixer)
+12-31 06:24:19.684  3540  3545 F libc    : Fatal signal 6 (SIGABRT), code -6 in tid 3545 (FastMixer)
+12-31 06:24:23.927  3624  3629 F libc    : Fatal signal 6 (SIGABRT), code -6 in tid 3629 (FastMixer)
+12-31 06:24:29.633  3676  3681 F libc    : Fatal signal 6 (SIGABRT), code -6 in tid 3681 (FastMixer)
+12-31 06:24:33.879  3707  3712 F libc    : Fatal signal 6 (SIGABRT), code -6 in tid 3712 (FastMixer)
+12-31 06:24:39.638  3749  3754 F libc    : Fatal signal 6 (SIGABRT), code -6 in tid 3754 (FastMixer)
+12-31 06:24:43.901  3788  3793 F libc    : Fatal signal 6 (SIGABRT), code -6 in tid 3793 (FastMixer)
+12-31 06:24:49.623  3805  3810 F libc    : Fatal signal 6 (SIGABRT), code -6 in tid 3810 (FastMixer)
+12-31 06:24:53.955  3828  3833 F libc    : Fatal signal 6 (SIGABRT), code -6 in tid 3833 (FastMixer)
+12-31 06:24:59.709  3846  3851 F libc    : Fatal signal 6 (SIGABRT), code -6 in tid 3851 (FastMixer)
+12-31 06:25:04.023  3862  3867 F libc    : Fatal signal 6 (SIGABRT), code -6 in tid 3867 (FastMixer)
+12-31 06:25:09.808  3879  3884 F libc    : Fatal signal 6 (SIGABRT), code -6 in tid 3884 (FastMixer)
+12-31 06:25:14.034  3896  3901 F libc    : Fatal signal 6 (SIGABRT), code -6 in tid 3901 (FastMixer)
+12-31 06:25:19.811  3913  3918 F libc    : Fatal signal 6 (SIGABRT), code -6 in tid 3918 (FastMixer)
+12-31 06:25:24.082  3932  3943 F libc    : Fatal signal 6 (SIGABRT), code -6 in tid 3943 (FastMixer)
+done
