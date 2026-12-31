@@ -1,0 +1,36 @@
+Android 7.1.1 API 25 | size Physical size: 1920x1080 Physical density: 320 | webview versionName=55.0.2883.91
+Success
+old version log: 12-31 11:11:37.808  1619  1638 E VoldConnector: Error handling '662 /cache -1 -1': java.lang.NullPointerException: Attempt to invoke virtual method 'void android.os.DropBoxManager.addText(java.lang.String, java.lang.String)' on a null object reference
+12-31 11:11:37.808  1619  1638 E VoldConnector: Error handling '662 /data -1 -1': java.lang.NullPointerException: Attempt to invoke virtual method 'void android.os.DropBoxManager.addText(java.lang.String, java.lang.String)' on a null object reference
+12-31 11:11:38.060  1619  1619 W art     : Long monitor contention with owner WifiStateMachine (1690) at boolean com.android.server.wifi.WifiNative.unloadDriverNative()(WifiNative.java:-2) waiters=0 in java.lang.String com.android.server.wifi.WifiNative.doStringCommand(java.lang.String) for 200ms
+12-31 11:11:40.368  2012  2012 E SQLiteDatabase: 	at java.lang.reflect.Method.invoke(Native Method)
+12-31 11:11:40.382  2012  2012 W System.err: 	at java.lang.reflect.Method.invoke(Native Method)
+release: Success
+Starting: Intent { cmp=com.mtabrzai.shootinggame.tv/com.mtabrzai.shootinggame.MainActivity }
+crash / console lines: none
+debug: Success
+page http://127.0.0.1:8772/?room=…
+PASS  lobby shows a room code
+viewport [960,540,2,1920,"Chrome/55.0.2883.91"]
+PASS  the page is connected to the server
+PASS  QR code shown   "10.0.2.15:8772"
+pictures per second (software rendering): 7
+graphics GLES: Google (Google Inc.), Android Emulator OpenGL ES Translator (Google SwiftShader), OpenGL ES 3.0 (OpenGL ES 3.0 SwiftShader 4.0.0.1) | memory ERR
+drawing warnings: none
+pixels the page itself reads back: {"game":[1920,1080,141,146,195],"qr":[245,255,255,255]}
+PASS  OK on the remote starts a game
+PASS  BACK pauses
+PASS  OK resumes
+Warning: Activity not started, its current task has been brought to the front
+PASS  going to the home screen pauses the game   "mResumedActivity: ActivityRecord{53006e7 u0 com.google.android.leanbacklauncher/.MainActivity t3}"
+events 0.7 lobby off | 0.7 pause ON | 0.7 over off | 2.1 lobby ON | 2.1 pause off | 2.1 over off | 4.0 lobby off | 4.0 pause off | 4.0 over off | 6.8 lobby off | 6.8 pause off | 6.8 over off | 8.0 page hidden | 8.1 lobby off | 8.1 pause ON | 8.1 over off | 25.1 page visible | lives left 
+PASS  still connected after half a minute of silence
+PASS  BACK twice in the lobby leaves the app
+PASS  opened again: same room code   ["FRJ5","FRJ5"]
+PASS  killed in the middle of a game and opened again: same room code   ["FRJ5","FRJ5"]
+remembered <?xml version='1.0' encoding='utf-8' standalone='yes' ?> <map> <int name="lastVersionCodeUsed" value="288309110" /> </map> <?xml version='1.0' encoding='utf-8' standalone='yes' ?> <map> <long name="roomAt" value="1798715692114" /> <int name="best" value="10" /> <string name="room">FRJ5</string> </map> 
+<?xml version='1.0' encoding='utf-8' standalone='yes' ?> <map> <int name="lastVersionCodeUsed" value="288309110" /> </map> <?xml version='1.0' encoding='utf-8' standalone='yes' ?> <map> <long name="roomAt" value="1000" /> <int name="best" value="10" /> <string name="room">FRJ5</string> </map> 
+PASS  opened again much later: a new room code   ["FRJ5","8BP5"]
+crash / console lines: 12-31 11:13:42.715  3866  3874 I AndroidRuntime: NOTE: attach of thread 'Binder:3866_1' failed
+12-31 11:14:50.437  4217  4226 I AndroidRuntime: NOTE: attach of thread 'Binder:4217_2' failed
+done
