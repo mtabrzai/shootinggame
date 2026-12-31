@@ -1,0 +1,9 @@
+Android 7.1.1 API 25
+tv apk 39fb8c3f5eb9e404 Success
+PASS  the release TV app runs its game   ["NEYX","sdk_google_atv_x86"]
+PASS  a wrong code is refused   "No room AAAA"
+PASS  a phone joins and starts the game
+PASS  balloons pop and score   {"score":420,"pops":12,"lives":3}
+PASS  the game waits when the phone leaves   3
+PASS  no crashes   []
+done
