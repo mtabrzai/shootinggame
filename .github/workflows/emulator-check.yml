@@ -1,0 +1,71 @@
+name: Emulator check (temporary)
+on:
+  push:
+    branches: ['claude/emulator-check']
+permissions:
+  contents: write
+jobs:
+  pair:
+    name: pair
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7
+      - run: npm ci --no-audit --no-fund
+      - name: Emulators
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules > /dev/null
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+          SDKM=$(ls "$ANDROID_HOME"/cmdline-tools/*/bin/sdkmanager | tail -1); BIN=$(dirname "$SDKM")
+          (yes || true) | "$SDKM" --licenses > /dev/null
+          T='system-images;android-30;android-tv;x86'; P='system-images;android-34;default;x86_64'
+          "$SDKM" "emulator" "platform-tools" "$T" "$P" > /dev/null
+          export ANDROID_AVD_HOME="$HOME/.android/avd"; mkdir -p "$ANDROID_AVD_HOME" results
+          echo no | "$BIN/avdmanager" create avd -n tv -k "$T" -d tv_1080p --force
+          echo no | "$BIN/avdmanager" create avd -n phone -k "$P" -d pixel_6 --force
+          export PATH="$ANDROID_HOME/emulator:$ANDROID_HOME/platform-tools:$PATH"
+          adb start-server; sleep 3; ls -la "$HOME/.android" | grep adbkey || adb keygen "$HOME/.android/adbkey"
+          for a in tv:5554 phone:5556; do nohup emulator -avd ${a%:*} -port ${a#*:} -no-window -no-audio -no-snapshot -no-boot-anim -gpu swiftshader_indirect -memory 3072 -cores 2 > emulator-${a%:*}.log 2>&1 & sleep 20; done
+          for s in 5554 5556; do timeout 480 adb -s emulator-$s wait-for-device shell 'while [ -z "$(getprop sys.boot_completed)" ]; do sleep 2; done'; done
+          sleep 50; for s in 5554 5556; do adb -s emulator-$s shell input keyevent 82 || true; done
+          timeout 900 node pair.mjs results 2>&1 | tee results/console.txt || echo "script ended with $?" >> results/report.txt
+      - name: Hand over the results
+        if: always()
+        run: |
+          mkdir -p results; for k in tv phone; do tail -c 3000 emulator-$k.log > results/emulator-$k.txt 2>/dev/null || true; done
+          git config user.name 'github-actions[bot]'; git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          mv results /tmp/r; git checkout -q --orphan shots-pair; git rm -rfq . ; mv /tmp/r pair; git add pair; git commit -qm "results"
+          git push -f origin HEAD:claude/emulator-results-pair
+  emu:
+    name: ${{ matrix.name }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: final25, kind: tv, image: 'system-images;android-25;android-tv;x86', device: 'tv_1080p' }
+    steps:
+      - uses: actions/checkout@v7
+      - run: npm ci --no-audit --no-fund
+      - name: Emulator
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules > /dev/null
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+          SDKM=$(ls "$ANDROID_HOME"/cmdline-tools/*/bin/sdkmanager | tail -1); BIN=$(dirname "$SDKM")
+          (yes || true) | "$SDKM" --licenses > /dev/null
+          "$SDKM" "emulator" "platform-tools" "${{ matrix.image }}" > /dev/null
+          export ANDROID_AVD_HOME="$HOME/.android/avd"; mkdir -p "$ANDROID_AVD_HOME" results
+          echo no | "$BIN/avdmanager" create avd -n t -k "${{ matrix.image }}" -d "${{ matrix.device }}" --force
+          export PATH="$ANDROID_HOME/emulator:$ANDROID_HOME/platform-tools:$PATH"
+          nohup emulator -avd t -no-window -no-audio -no-snapshot -no-boot-anim -gpu swiftshader_indirect -memory 3072 -cores 3 > emulator.log 2>&1 &
+          timeout 420 adb wait-for-device shell 'while [ -z "$(getprop sys.boot_completed)" ]; do sleep 2; done'
+          sleep 45; adb shell input keyevent 82 || true
+          timeout 900 node final.mjs ${{ matrix.kind }} results 2>&1 | tee results/console.txt || echo "script ended with $?" >> results/report.txt
+      - name: Hand over the results
+        if: always()
+        run: |
+          mkdir -p results; tail -c 3000 emulator.log > results/emulator.txt 2>/dev/null || true; true
+          git config user.name 'github-actions[bot]'; git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          mv results "/tmp/r"; git checkout -q --orphan "shots-${{ matrix.name }}"; git rm -rfq . ; mv /tmp/r "${{ matrix.name }}"; git add "${{ matrix.name }}"; git commit -qm "results"
+          git push -f origin "HEAD:claude/emulator-results-${{ matrix.name }}"
