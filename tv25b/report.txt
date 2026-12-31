@@ -1,0 +1,34 @@
+Android 7.1.1 API 25 | size Physical size: 1920x1080 Physical density: 320 | webview versionName=55.0.2883.91
+Success
+old version log: 12-31 11:11:12.363  1605  1638 E VoldConnector: Error handling '662 /cache -1 -1': java.lang.NullPointerException: Attempt to invoke virtual method 'void android.os.DropBoxManager.addText(java.lang.String, java.lang.String)' on a null object reference
+12-31 11:11:12.363  1605  1638 E VoldConnector: Error handling '662 /data -1 -1': java.lang.NullPointerException: Attempt to invoke virtual method 'void android.os.DropBoxManager.addText(java.lang.String, java.lang.String)' on a null object reference
+12-31 11:11:15.456  2021  2021 E SQLiteDatabase: 	at java.lang.reflect.Method.invoke(Native Method)
+12-31 11:11:15.496  2021  2021 W System.err: 	at java.lang.reflect.Method.invoke(Native Method)
+12-31 11:11:18.772  2388  2388 W System.err: 	at java.lang.reflect.Method.invoke(Native Method)
+release: Success
+Starting: Intent { cmp=com.mtabrzai.shootinggame.tv/com.mtabrzai.shootinggame.MainActivity }
+crash / console lines: none
+debug: Success
+page http://127.0.0.1:8772/?room=…
+PASS  lobby shows a room code
+viewport [960,540,2,1920,"Chrome/55.0.2883.91"]
+PASS  the page is connected to the server
+PASS  QR code shown   "10.0.2.15:8772"
+pictures per second (software rendering): 10
+graphics GLES: Google (Google Inc.), Android Emulator OpenGL ES Translator (Google SwiftShader), OpenGL ES 3.0 (OpenGL ES 3.0 SwiftShader 4.0.0.1) | memory ERR
+drawing warnings: none
+pixels the page itself reads back: {"game":[1440,810,88,91,133],"qr":[245,255,255,255]}
+PASS  OK on the remote starts a game
+PASS  BACK pauses
+PASS  OK resumes
+PASS  going to the home screen pauses the game   "mResumedActivity: ActivityRecord{ecd218f u0 com.google.android.leanbacklauncher/.MainActivity t3}"
+events 0.7 lobby off | 0.7 pause ON | 0.7 over off | 2.3 lobby ON | 2.3 pause off | 2.3 over off | 3.8 lobby off | 3.8 pause off | 3.8 over off | 6.8 lobby off | 6.8 pause off | 6.8 over off | 7.7 page hidden | 7.7 lobby off | 7.7 pause ON | 7.7 over off | 24.5 page visible | lives left 
+PASS  still connected after half a minute of silence
+PASS  BACK twice in the lobby leaves the app
+PASS  opened again: same room code   ["2X6S","2X6S"]
+PASS  killed in the middle of a game and opened again: same room code   ["2X6S","2X6S"]
+remembered <?xml version='1.0' encoding='utf-8' standalone='yes' ?> <map> <int name="lastVersionCodeUsed" value="288309110" /> </map> <?xml version='1.0' encoding='utf-8' standalone='yes' ?> <map> <long name="roomAt" value="1798715659828" /> <int name="best" value="10" /> <string name="room">2X6S</string> </map> 
+<?xml version='1.0' encoding='utf-8' standalone='yes' ?> <map> <int name="lastVersionCodeUsed" value="288309110" /> </map> <?xml version='1.0' encoding='utf-8' standalone='yes' ?> <map> <long name="roomAt" value="1000" /> <int name="best" value="10" /> <string name="room">2X6S</string> </map> 
+PASS  opened again much later: a new room code   ["2X6S","9FHW"]
+crash / console lines: none
+done
