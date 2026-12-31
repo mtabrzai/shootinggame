@@ -1,0 +1,59 @@
+Android 11 API 30 | size Physical size: 1920x1080 Physical density: 320 | webview versionName=90.0.4430.91
+release: Success
+Starting: Intent { cmp=com.mtabrzai.shootinggame.tv/com.mtabrzai.shootinggame.MainActivity }
+crash / console lines: 12-31 11:30:44.847  3880  3880 I AndroidRuntime: Using default boot image
+12-31 11:30:44.847  3880  3880 I AndroidRuntime: Leaving lock profiling enabled
+debug: Success
+page http://127.0.0.1:8772/?room=…
+PASS  lobby shows a room code
+viewport [960,540,2,1920,"Chrome/90.0.4430.91"]
+PASS  the page is connected to the server
+PASS  QR code shown   "10.0.2.16:8772"
+pictures per second (software rendering): 14
+graphics GLES: Google (Google Inc.), Android Emulator OpenGL ES Translator (Google SwiftShader), OpenGL ES 3.0 (OpenGL ES 3.0 SwiftShader 4.0.0.1) | memory ERR
+drawing warnings: none
+pixels the page itself reads back: {"game":[960,540,87,91,133],"qr":[245,255,255,255]}
+PASS  OK on the remote starts a game
+PASS  BACK pauses
+PASS  OK resumes
+PASS  the connect screen pauses the game
+page process 4613 com.google.android.webview:sandboxed_process0:org.chromium.content.app.Sand -> 5060 com.google.android.webview:sandboxed_process0:org.chromium.content.app.Sand
+(attaching again)
+PASS  the page is killed: the app survives and reloads it   ["NT82","NT82","4566","4566"]
+PASS  and the game waits
+Warning: Activity not started, its current task has been brought to the front
+PASS  going to the home screen pauses the game   "mResumedActivity: ActivityRecord{4cca136 u0 com.google.android.tvlauncher/.MainActivity t4}"
+events 0.5 lobby ON | 0.5 pause off | 0.5 over off | 2.3 lobby off | 2.3 pause off | 2.3 over off | 5.3 lobby off | 5.3 pause off | 5.3 over off | 6.7 page hidden | 7.2 lobby off | 7.2 pause ON | 7.2 over off | 24.4 page visible | lives left 
+PASS  still connected after half a minute of silence
+PASS  BACK twice in the lobby leaves the app
+PASS  opened again: same room code   ["NT82","NT82"]
+PASS  killed in the middle of a game and opened again: same room code   ["NT82","NT82"]
+remembered <?xml version='1.0' encoding='utf-8' standalone='yes' ?> <map> <int name="lastVersionCodeUsed" value="443009131" /> </map> <?xml version='1.0' encoding='utf-8' standalone='yes' ?> <map> <long name="roomAt" value="1798716836639" /> <int name="best" value="10" /> <string name="room">NT82</string> </map> 
+<?xml version='1.0' encoding='utf-8' standalone='yes' ?> <map> <int name="lastVersionCodeUsed" value="443009131" /> </map> <?xml version='1.0' encoding='utf-8' standalone='yes' ?> <map> <long name="roomAt" value="1000" /> <int name="best" value="10" /> <string name="room">NT82</string> </map> 
+PASS  opened again much later: a new room code   ["NT82","TSKZ"]
+crash / console lines: 12-31 11:31:43.155  4712  4712 I AndroidRuntime: Using default boot image
+12-31 11:31:43.155  4712  4712 I AndroidRuntime: Leaving lock profiling enabled
+12-31 11:31:50.633  4735  4735 I AndroidRuntime: Using default boot image
+12-31 11:31:50.634  4735  4735 I AndroidRuntime: Leaving lock profiling enabled
+12-31 11:31:52.137  4749  4749 I AndroidRuntime: Using default boot image
+12-31 11:31:52.137  4749  4749 I AndroidRuntime: Leaving lock profiling enabled
+12-31 11:31:57.434  4767  4767 I AndroidRuntime: Using default boot image
+12-31 11:31:57.434  4767  4767 I AndroidRuntime: Leaving lock profiling enabled
+12-31 11:31:58.233  4781  4781 I AndroidRuntime: Using default boot image
+12-31 11:31:58.234  4781  4781 I AndroidRuntime: Leaving lock profiling enabled
+12-31 11:32:00.828  4799  4799 I AndroidRuntime: Using default boot image
+12-31 11:32:00.828  4799  4799 I AndroidRuntime: Leaving lock profiling enabled
+12-31 11:32:02.891  4813  4813 I AndroidRuntime: Using default boot image
+12-31 11:32:02.891  4813  4813 I AndroidRuntime: Leaving lock profiling enabled
+12-31 11:32:07.156  4829  4829 I AndroidRuntime: Using default boot image
+12-31 11:32:07.156  4829  4829 I AndroidRuntime: Leaving lock profiling enabled
+12-31 11:32:08.859  4847  4847 I AndroidRuntime: Using default boot image
+12-31 11:32:08.859  4847  4847 I AndroidRuntime: Leaving lock profiling enabled
+12-31 11:32:11.232  4865  4865 I AndroidRuntime: Using default boot image
+12-31 11:32:11.232  4865  4865 I AndroidRuntime: Leaving lock profiling enabled
+12-31 11:32:12.867  4879  4879 I AndroidRuntime: Using default boot image
+12-31 11:32:12.867  4879  4879 I AndroidRuntime: Leaving lock profiling enabled
+12-31 11:32:13.934  4898  4898 I AndroidRuntime: Using default boot image
+12-31 11:32:13.935  4898  4898 I AndroidRuntime: Leaving lock profiling enabled
+12-31 11:32:15.764  4961  4961 I AndroidRuntime: Using default boot image
+done
