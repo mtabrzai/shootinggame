@@ -1,6 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
-    <!-- Phone remote: plain launcher icon, no leanback requirement -->
+    <!-- Phone remote: plain launcher icon, no leanback requirement; works without a motion sensor too -->
+    <uses-feature android:name="android.hardware.sensor.accelerometer" android:required="false" />
+
     <application>
         <activity android:name=".MainActivity">
             <intent-filter>

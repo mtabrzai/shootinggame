@@ -1,17 +1,24 @@
 {
   "name": "balloon-blitz",
-  "version": "1.0.0",
+  "version": "2.0.0",
   "private": true,
-  "description": "Fire TV + phone-remote balloon shooting game. server.js is the Node dev server mirroring the in-APK Java MiniServer.",
+  "description": "Fire TV + phone-remote balloon shooting game. server.js is the Node dev server mirroring the Java server inside the TV app.",
   "type": "module",
+  "engines": {
+    "node": ">=20"
+  },
   "scripts": {
     "start": "node server.js",
-    "test": "node test/smoke.mjs"
+    "test": "bash test/run-all.sh",
+    "test:quick": "node test/rules.mjs",
+    "icons": "node scripts/gen-icons.mjs",
+    "apks": "bash scripts/build-apks.sh"
   },
   "dependencies": {
     "ws": "^8.18.0"
   },
   "devDependencies": {
-    "jsdom": "^31.0.1"
+    "jsqr": "^1.4.0",
+    "playwright-core": "^1.63.0"
   }
 }

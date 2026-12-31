@@ -1,7 +1,6 @@
 package com.mtabrzai.shootinggame;
 
 import java.io.BufferedInputStream;
-import java.io.BufferedOutputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.EOFException;
 import java.io.File;
@@ -11,6 +10,7 @@ import java.io.InputStream;
 import java.io.OutputStream;
 import java.net.DatagramPacket;
 import java.net.DatagramSocket;
+import java.net.Inet4Address;
 import java.net.InetAddress;
 import java.net.InetSocketAddress;
 import java.net.NetworkInterface;
@@ -18,68 +18,58 @@ import java.net.ServerSocket;
 import java.net.Socket;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
+import java.security.SecureRandom;
+import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Collections;
-import java.util.Enumeration;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
-import java.util.Random;
-import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
-import java.util.Base64;
+import java.util.concurrent.atomic.AtomicInteger;
 
 /**
- * Balloon Blitz in-process server for the Fire TV app: HTTP static + WebSocket game protocol
- * + UDP discovery responder + 60 Hz simulation. Pure Java — also runs on a plain JVM via main()
- * (mirrors server.js). No Android imports so it compiles/tests with javac alone.
+ * The game server that runs inside the TV app: HTTP static files + WebSocket game protocol + UDP
+ * discovery + 60 Hz simulation. Mirrors server.js. Only java.* classes that exist on Android 7.0
+ * (API 24), so it also runs on a plain JVM through main() for the tests.
  */
 public class MiniServer {
+    /** Preferred TCP port, and the UDP discovery port. A fixed number keeps manual connection easy. */
+    public static final int PORT = 8772;
     public static final int DISCOVERY_PORT = 8772;
     public static final String DISCOVER_MAGIC = "BALLOONBLITZ_DISCOVER";
     public static final String REPLY_MAGIC = "BALLOONBLITZ";
     public static final String ROOM_ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
 
+    private static final int HEARTBEAT_MS = 5000;  // ping every client this often...
+    private static final int DEAD_MS = 16000;      // ...and drop it after this much silence
+    private static final int MAX_QUEUE = 400;      // undelivered messages before a client is given up
+    private static final int MAX_CONNECTIONS = 48;
+    private static final int MAX_MESSAGE = 4096;
+    private static final int REPLACED = 4000;      // close code: the same player connected again
+
     public interface AssetSource {
-        /** @return stream for path like "/index.html" or null if missing */
+        /** @return stream for a path like "/index.html", or null if there is no such file */
         InputStream open(String path) throws IOException;
     }
 
     public static class FileAssetSource implements AssetSource {
         private final File root;
         public FileAssetSource(File root) { this.root = root; }
+        @Override
         public InputStream open(String path) throws IOException {
             File f = new File(root, path);
-            String canon = f.getCanonicalPath();
-            if (!canon.startsWith(root.getCanonicalPath())) return null;
-            if (!f.isFile()) return null;
+            if (!f.getCanonicalPath().startsWith(root.getCanonicalPath() + File.separator) || !f.isFile()) return null;
             return new FileInputStream(f);
         }
     }
 
-    public static class WsClient implements Game.WsSink {
-        final Socket sock;
-        final OutputStream out;
-        Game game;
-        Game.Player player;
-        volatile boolean open = true;
-        WsClient(Socket sock, OutputStream out) { this.sock = sock; this.out = out; }
-        public synchronized void send(String s) {
-            if (!open) return;
-            try { Ws.writeText(out, s); out.flush(); }
-            catch (IOException e) { open = false; }
-        }
-        public void close() {
-            open = false;
-            try { Ws.writeFrame(out, (byte) 0x8, new byte[0]); out.flush(); } catch (IOException ignored) {}
-            try { sock.close(); } catch (IOException ignored) {}
-        }
-    }
-
-    private static final Map<String, String> MIME = new LinkedHashMap<>();
+    private static final Map<String, String> MIME = new HashMap<>();
     static {
         MIME.put(".html", "text/html; charset=utf-8");
         MIME.put(".js", "text/javascript; charset=utf-8");
@@ -89,427 +79,477 @@ public class MiniServer {
         MIME.put(".jpg", "image/jpeg");
         MIME.put(".svg", "image/svg+xml");
         MIME.put(".ico", "image/x-icon");
+        MIME.put(".woff2", "font/woff2");
+        MIME.put(".txt", "text/plain; charset=utf-8");
     }
 
     private final AssetSource assets;
     private final String tvName;
     private final ServerSocket serverSocket;
     private final ExecutorService pool = Executors.newCachedThreadPool();
-    private final ScheduledExecutorService tick = Executors.newSingleThreadScheduledExecutor();
-    private final Map<String, Game> games = new ConcurrentHashMap<>();
-    private final Game game;
-    private final String room;
+    private final ScheduledExecutorService ticker = Executors.newSingleThreadScheduledExecutor();
+    private final AtomicInteger connections = new AtomicInteger();
+    private final SecureRandom random = new SecureRandom();
+    private final Game game;                                          // also the lock for everything below
+    private final Map<Integer, Client> clients = new LinkedHashMap<>(); // player id -> connection
+    private final StringBuilder frameText = new StringBuilder(4096);
     private volatile boolean running = true;
-    private DatagramSocket udp;
-    private int nextPlayerId = 2;
-    private Game.BestStore bestStore;
+    private volatile DatagramSocket udp;
+    private volatile String address = "";
+    private long lastNanos, lastBeat;
+    private int tick;
 
-    public MiniServer(AssetSource assets, String tvName, int port, Game.BestStore bestStore, int best) throws IOException {
+    /** @param lastRoom a recent room code to go on with, so phones find their way back after a restart; or null */
+    public MiniServer(AssetSource assets, String tvName, int port, String lastRoom, int best, Game.BestStore store) throws IOException {
         this.assets = assets;
-        this.tvName = tvName;
-        this.bestStore = bestStore;
-        this.serverSocket = new ServerSocket(port, 50, null); // all interfaces (LAN)
-        this.room = newRoom();
-        this.game = new Game(room, best, bestStore);
-        games.put(room, game);
+        this.tvName = tvName == null || tvName.trim().isEmpty() ? "TV" : tvName.trim();
+        this.serverSocket = new ServerSocket(port, 50); // all interfaces: phones connect over the LAN
+        StringBuilder code = new StringBuilder(4);
+        for (int i = 0; i < 4; i++) code.append(ROOM_ALPHABET.charAt(random.nextInt(ROOM_ALPHABET.length())));
+        boolean again = lastRoom != null && lastRoom.matches("[" + ROOM_ALPHABET + "]{4}");
+        this.game = new Game(again ? lastRoom : code.toString(), best, store, random.nextInt());
+        this.address = lanIp(null) + ":" + getPort();
         startDiscovery();
-        startTick();
-        pool.submit(this::acceptLoop);
+        lastNanos = System.nanoTime();
+        ticker.scheduleAtFixedRate(this::tick, 16667, 16667, TimeUnit.MICROSECONDS);
+        pool.execute(this::acceptLoop);
+    }
+
+    /** Starts on the usual port, or on any free one when another app already has it. */
+    public static MiniServer open(AssetSource assets, String tvName, String lastRoom, int best, Game.BestStore store) throws IOException {
+        try { return new MiniServer(assets, tvName, PORT, lastRoom, best, store); }
+        catch (IOException taken) { return new MiniServer(assets, tvName, 0, lastRoom, best, store); }
     }
 
     public int getPort() { return serverSocket.getLocalPort(); }
-    public String getRoom() { return room; }
-    public String getName() { return tvName; }
-    public Game getGame() { return game; }
+    public String getRoom() { return game.room; }
+    /** "ip:port" as phones see it. */
+    public String getAddress() { return address; }
+
+    /** Pauses a running game, e.g. when the TV app goes to the background. */
+    public void pauseGame(String why) { synchronized (game) { game.pause(why); } }
 
     public void stop() {
         running = false;
-        tick.shutdownNow();
-        pool.shutdownNow();
+        ticker.shutdownNow();
         try { serverSocket.close(); } catch (IOException ignored) {}
-        try { if (udp != null) udp.close(); } catch (Exception ignored) {}
+        DatagramSocket u = udp;
+        if (u != null) u.close();
+        List<Client> all;
+        synchronized (game) { all = new ArrayList<>(clients.values()); clients.clear(); }
+        for (Client c : all) c.kill();
+        pool.shutdownNow();
     }
 
-    private String newRoom() {
-        Random r = new Random();
-        for (int i = 0; i < 100; i++) {
-            StringBuilder b = new StringBuilder(4);
-            for (int j = 0; j < 4; j++) b.append(ROOM_ALPHABET.charAt(r.nextInt(ROOM_ALPHABET.length())));
-            if (!games.containsKey(b.toString())) return b.toString();
+    // ---------------------------------------------------------------- 60 Hz loop
+
+    private void tick() {
+        try {
+            long t = System.nanoTime();
+            double dt = Math.min((t - lastNanos) / 1e6, 100);
+            lastNanos = t;
+            tick++;
+            synchronized (game) {
+                game.step(dt);
+                List<String> events = game.drain();
+                byte[] lobby = game.lobbyDirty ? Ws.text(game.lobby()) : null;
+                game.lobbyDirty = false;
+                frameText.setLength(0);
+                game.frame(frameText);
+                byte[] frame = Ws.text(frameText.toString());
+                List<byte[]> packed = new ArrayList<>(events.size());
+                for (String e : events) packed.add(Ws.text(e));
+                // Nothing here waits for the network: each client has its own writer thread, so one
+                // phone with bad Wi-Fi can never freeze the game for everybody else.
+                for (Client c : clients.values()) {
+                    // the TV draws every tick; phones only need the numbers, 30 a second is plenty
+                    if (c.player.is("display") || tick % 2 == 0) c.offerFrame(frame);
+                    if (lobby != null) c.enqueue(lobby);
+                    for (byte[] e : packed) c.enqueue(e);
+                }
+            }
+            if (t - lastBeat > HEARTBEAT_MS * 1000000L) { lastBeat = t; heartbeat(); }
+        } catch (Throwable e) { // an exception would silently cancel the ticker
+            e.printStackTrace();
         }
-        return "TV" + r.nextInt(100);
     }
 
-    private void startTick() {
-        tick.scheduleAtFixedRate(() -> {
-            try { game.tickStep(16); } catch (Throwable t) { t.printStackTrace(); }
-        }, 16, 16, TimeUnit.MILLISECONDS);
+    private void heartbeat() {
+        String addr = lanIp(null) + ":" + getPort(); // follows the TV when Wi-Fi comes up late or changes
+        byte[] moved = addr.equals(address) ? null : Ws.text(Json.write(Game.map("t", "addr", "addr", addr)));
+        address = addr;
+        byte[] ping = Ws.frame(0x9, new byte[0]);
+        synchronized (game) {
+            for (Client c : clients.values()) {
+                c.enqueue(ping);
+                if (moved != null && c.player.is("display")) c.enqueue(moved);
+            }
+        }
     }
+
+    // ---------------------------------------------------------------- LAN discovery
 
     private void startDiscovery() {
         try {
-            udp = new DatagramSocket(null);
-            udp.setReuseAddress(true);
-            udp.bind(new InetSocketAddress(DISCOVERY_PORT));
-            udp.setBroadcast(true);
-            pool.submit(() -> {
-                byte[] buf = new byte[1024];
-                while (running) {
-                    try {
-                        DatagramPacket p = new DatagramPacket(buf, buf.length);
-                        udp.receive(p);
-                        String s = new String(p.getData(), 0, p.getLength(), StandardCharsets.UTF_8);
-                        if (s.startsWith(DISCOVER_MAGIC)) {
-                            String ip = localIp();
-                            String reply = REPLY_MAGIC + " 1 " + ip + " " + getPort() + " " + tvName;
-                            byte[] data = reply.getBytes(StandardCharsets.UTF_8);
-                            udp.send(new DatagramPacket(data, data.length, p.getAddress(), p.getPort()));
-                        }
-                    } catch (Exception ignored) {}
-                }
-            });
+            DatagramSocket u = new DatagramSocket(null);
+            u.setReuseAddress(true);
+            u.bind(new InetSocketAddress(DISCOVERY_PORT));
+            udp = u;
         } catch (Exception e) {
             System.err.println("UDP discovery unavailable: " + e.getMessage());
+            return;
         }
+        pool.execute(() -> {
+            byte[] buf = new byte[512];
+            DatagramSocket u = udp;
+            while (running && !u.isClosed()) {
+                try {
+                    DatagramPacket p = new DatagramPacket(buf, buf.length);
+                    u.receive(p);
+                    String s = new String(p.getData(), 0, p.getLength(), StandardCharsets.UTF_8);
+                    if (!s.startsWith(DISCOVER_MAGIC)) continue;
+                    // the room code is never part of this reply (F24)
+                    byte[] data = (REPLY_MAGIC + " 1 " + lanIp(p.getAddress()) + " " + getPort() + " " + tvName).getBytes(StandardCharsets.UTF_8);
+                    u.send(new DatagramPacket(data, data.length, p.getAddress(), p.getPort()));
+                } catch (IOException e) {
+                    if (running && !u.isClosed()) pauseBriefly(200);
+                }
+            }
+        });
     }
 
-    private static String localIp() {
+    /** Our IPv4 address as seen by peer, else the most likely LAN address of this device. */
+    static String lanIp(InetAddress peer) {
+        if (peer != null) {
+            try (DatagramSocket s = new DatagramSocket()) {
+                s.connect(peer, 9); // sends nothing; asks the routing table which address we would use
+                InetAddress a = s.getLocalAddress();
+                if (a instanceof Inet4Address && !a.isAnyLocalAddress()) return a.getHostAddress();
+            } catch (Exception ignored) {}
+        }
+        String best = "127.0.0.1";
+        int bestRank = 0;
         try {
-            Enumeration<NetworkInterface> nis = NetworkInterface.getNetworkInterfaces();
-            while (nis != null && nis.hasMoreElements()) {
-                NetworkInterface ni = nis.nextElement();
+            for (NetworkInterface ni : Collections.list(NetworkInterface.getNetworkInterfaces())) {
                 if (!ni.isUp() || ni.isLoopback()) continue;
-                Enumeration<InetAddress> addrs = ni.getInetAddresses();
-                while (addrs.hasMoreElements()) {
-                    InetAddress a = addrs.nextElement();
-                    if (!a.isLoopbackAddress() && a.getAddress().length == 4) return a.getHostAddress();
+                String name = ni.getName();
+                int rank = name.startsWith("wlan") || name.startsWith("eth") || name.startsWith("en") ? 3
+                        : name.startsWith("p2p") || name.startsWith("tun") || name.startsWith("rmnet") || name.startsWith("dummy") ? 1 : 2;
+                for (InetAddress a : Collections.list(ni.getInetAddresses())) {
+                    if (a instanceof Inet4Address && !a.isLinkLocalAddress() && rank > bestRank) { bestRank = rank; best = a.getHostAddress(); }
                 }
             }
         } catch (Exception ignored) {}
-        return "127.0.0.1";
+        return best;
     }
+
+    // ---------------------------------------------------------------- HTTP
 
     private void acceptLoop() {
         while (running) {
+            Socket s;
+            try { s = serverSocket.accept(); }
+            catch (IOException e) { if (running) pauseBriefly(50); continue; }
+            if (connections.incrementAndGet() > MAX_CONNECTIONS) { connections.decrementAndGet(); close(s); continue; }
             try {
-                Socket s = serverSocket.accept();
-                s.setTcpNoDelay(true);
-                pool.submit(() -> handle(s));
-            } catch (IOException e) {
-                if (running) e.printStackTrace();
-            }
+                pool.execute(() -> {
+                    try { handle(s); }
+                    catch (Exception ignored) { /* connection dropped or malformed request */ }
+                    finally { close(s); connections.decrementAndGet(); }
+                });
+            } catch (RuntimeException shuttingDown) { connections.decrementAndGet(); close(s); }
         }
     }
 
-    private void handle(Socket s) {
-        try {
-            s.setSoTimeout(30000);
-            InputStream in = new BufferedInputStream(s.getInputStream());
-            OutputStream out = new BufferedOutputStream(s.getOutputStream());
-            String requestLine = readLine(in);
-            if (requestLine == null) { s.close(); return; }
-            String[] parts = requestLine.split(" ");
-            String method = parts[0];
-            String target = parts.length > 1 ? parts[1] : "/";
-            Map<String, String> headers = new LinkedHashMap<>();
-            String line;
-            while ((line = readLine(in)) != null && !line.isEmpty()) {
-                int i = line.indexOf(':');
-                if (i > 0) headers.put(line.substring(0, i).trim().toLowerCase(), line.substring(i + 1).trim());
-            }
-            String path = target.split("\\?")[0];
-            String query = target.contains("?") ? target.substring(target.indexOf('?') + 1) : "";
+    private static void close(Socket s) { try { s.close(); } catch (IOException ignored) {} }
+    private static void pauseBriefly(long ms) { try { Thread.sleep(ms); } catch (InterruptedException e) { Thread.currentThread().interrupt(); } }
 
-            if ("websocket".equalsIgnoreCase(headers.getOrDefault("upgrade", "")) && path.equals("/ws")) {
-                wsHandshake(s, in, out, headers);
-                return;
-            }
-
-            if (path.equals("/healthz")) {
-                writeResponse(out, 200, "application/json", "{\"ok\":true,\"rooms\":1}");
-                s.close();
-                return;
-            }
-            serveStatic(out, method, path);
-            s.close();
-        } catch (Exception e) {
-            try { s.close(); } catch (IOException ignored) {}
+    private void handle(Socket s) throws Exception {
+        s.setTcpNoDelay(true);
+        s.setSoTimeout(10000);
+        InputStream in = new BufferedInputStream(s.getInputStream());
+        OutputStream out = s.getOutputStream();
+        String[] request = readLine(in).split(" ");
+        if (request.length < 2) return;
+        Map<String, String> headers = new HashMap<>();
+        for (String line; !(line = readLine(in)).isEmpty(); ) {
+            int i = line.indexOf(':');
+            if (i > 0) headers.put(line.substring(0, i).trim().toLowerCase(Locale.ROOT), line.substring(i + 1).trim());
+            if (headers.size() > 100) return;
         }
-    }
-
-    private void serveStatic(OutputStream out, String method, String path) throws IOException {
+        boolean head = request[0].equals("HEAD");
+        String path = request[1].split("[?#]", 2)[0];
+        if (!head && !request[0].equals("GET")) { respond(out, 405, "text/plain", utf8("method not allowed"), false); return; }
+        if (path.equals("/ws") && "websocket".equalsIgnoreCase(headers.get("upgrade"))) { webSocket(s, in, out, headers); return; }
+        if (path.equals("/healthz")) {
+            int n;
+            synchronized (game) { n = game.players.size(); }
+            respond(out, 200, "application/json", utf8("{\"ok\":true,\"rooms\":1,\"players\":" + n + "}"), head);
+            return;
+        }
         if (path.equals("/")) path = "/index.html";
         if (path.equals("/remote")) path = "/remote.html";
-        String decoded;
-        try { decoded = java.net.URLDecoder.decode(path, StandardCharsets.UTF_8.name()); }
-        catch (Exception e) { writeResponse(out, 400, "text/plain", "bad request"); return; }
-        if (decoded.contains("..") || decoded.contains("\0")) { writeResponse(out, 403, "text/plain", "forbidden"); return; }
-        InputStream is = null;
-        try { is = assets.open(decoded); } catch (IOException ignored) {}
-        if (is == null) { writeResponse(out, 404, "text/plain", "not found"); return; }
-        ByteArrayOutputStream bos = new ByteArrayOutputStream();
+        try { path = java.net.URLDecoder.decode(path.replace("+", "%2B"), "UTF-8"); }
+        catch (IllegalArgumentException e) { respond(out, 400, "text/plain", utf8("bad request"), head); return; }
+        if (path.contains("..") || path.indexOf('\0') >= 0) { respond(out, 403, "text/plain", utf8("forbidden"), head); return; }
+        InputStream file = null;
+        try { file = assets.open(path); } catch (IOException ignored) {}
+        if (file == null) { respond(out, 404, "text/plain", utf8("not found"), head); return; }
+        ByteArrayOutputStream body = new ByteArrayOutputStream();
         byte[] buf = new byte[8192];
-        int n;
-        while ((n = is.read(buf)) != -1) bos.write(buf, 0, n);
-        is.close();
-        String ext = decoded.contains(".") ? decoded.substring(decoded.lastIndexOf('.')) : "";
-        String mime = MIME.getOrDefault(ext.toLowerCase(), "application/octet-stream");
-        writeResponse(out, 200, mime, bos.toByteArray());
+        try { for (int n; (n = file.read(buf)) != -1; ) body.write(buf, 0, n); } finally { file.close(); }
+        int dot = path.lastIndexOf('.');
+        String mime = dot < 0 ? null : MIME.get(path.substring(dot).toLowerCase(Locale.ROOT));
+        respond(out, 200, mime == null ? "application/octet-stream" : mime, body.toByteArray(), head);
     }
 
-    private void writeResponse(OutputStream out, int code, String mime, String body) throws IOException {
-        writeResponse(out, code, mime, body.getBytes(StandardCharsets.UTF_8));
-    }
+    private static byte[] utf8(String s) { return s.getBytes(StandardCharsets.UTF_8); }
 
-    private void writeResponse(OutputStream out, int code, String mime, byte[] body) throws IOException {
-        String reason = code == 200 ? "OK" : code == 400 ? "Bad Request" : code == 403 ? "Forbidden" : "Not Found";
-        String head = "HTTP/1.1 " + code + " " + reason + "\r\n" +
-                "Content-Type: " + mime + "\r\n" +
-                "Content-Length: " + body.length + "\r\n" +
-                "Cache-Control: no-store\r\n" +
-                "Connection: close\r\n\r\n";
-        out.write(head.getBytes(StandardCharsets.UTF_8));
-        out.write(body);
+    private static void respond(OutputStream out, int code, String mime, byte[] body, boolean head) throws IOException {
+        String reason = code == 200 ? "OK" : code == 400 ? "Bad Request" : code == 403 ? "Forbidden" : code == 405 ? "Method Not Allowed" : "Not Found";
+        ByteArrayOutputStream b = new ByteArrayOutputStream(body.length + 256);
+        b.write(utf8("HTTP/1.1 " + code + " " + reason + "\r\nContent-Type: " + mime + "\r\nContent-Length: " + body.length
+                + "\r\nCache-Control: no-store\r\nConnection: close\r\n\r\n"));
+        if (!head) b.write(body);
+        b.writeTo(out);
         out.flush();
     }
 
     private static String readLine(InputStream in) throws IOException {
-        ByteArrayOutputStream bos = new ByteArrayOutputStream();
-        int c, prev = -1;
-        while ((c = in.read()) != -1) {
-            if (c == '\n') {
-                byte[] b = bos.toByteArray();
-                int len = b.length;
-                if (len > 0 && b[len - 1] == '\r') len--;
-                return new String(b, 0, len, StandardCharsets.UTF_8);
-            }
-            bos.write(c);
-            prev = c;
-            if (bos.size() > 16384) throw new IOException("header too large");
+        ByteArrayOutputStream b = new ByteArrayOutputStream(128);
+        for (int c; (c = in.read()) != '\n'; ) {
+            if (c == -1) throw new EOFException();
+            if (c != '\r') b.write(c);
+            if (b.size() > 16384) throw new IOException("header too large");
         }
-        if (bos.size() == 0) return null;
-        return bos.toString(StandardCharsets.UTF_8.name());
+        return b.toString("UTF-8");
     }
 
-    // ---------------- WebSocket ----------------
+    // ---------------------------------------------------------------- WebSocket clients
 
-    private void wsHandshake(Socket s, InputStream in, OutputStream out, Map<String, String> headers) throws Exception {
+    /** One connected screen or phone. The connection's own thread reads; a second one writes. */
+    private static final class Client {
+        final Socket sock;
+        private final OutputStream out;
+        private final ArrayDeque<byte[]> queue = new ArrayDeque<>();
+        private byte[] frame;          // newest undelivered game state; a slow client just skips older ones
+        private boolean open = true;
+        Game.Player player;            // guarded by the game lock
+
+        Client(Socket sock, OutputStream out) { this.sock = sock; this.out = out; }
+
+        void send(Map<String, Object> m) { enqueue(Ws.text(Json.write(m))); }
+        void enqueue(byte[] data) {
+            synchronized (queue) {
+                if (!open) return;
+                if (queue.size() < MAX_QUEUE) { queue.add(data); queue.notifyAll(); return; }
+            }
+            kill();
+        }
+        void offerFrame(byte[] data) {
+            synchronized (queue) { if (open) { frame = data; queue.notifyAll(); } }
+        }
+        /** Delivers what is queued, says goodbye (code 0 = no reason given) and hangs up. */
+        void finish(int code) {
+            synchronized (queue) {
+                if (!open) return;
+                open = false;
+                frame = null;
+                queue.add(Ws.frame(0x8, code == 0 ? new byte[0] : new byte[]{(byte) (code >> 8), (byte) code}));
+                queue.notifyAll();
+            }
+        }
+        void kill() {
+            synchronized (queue) { open = false; frame = null; queue.clear(); queue.notifyAll(); }
+            close(sock);
+        }
+        void writeLoop() {
+            try {
+                while (true) {
+                    byte[] next;
+                    synchronized (queue) {
+                        while (open && queue.isEmpty() && frame == null) queue.wait();
+                        next = queue.poll();
+                        if (next == null) { next = frame; frame = null; }
+                    }
+                    if (next == null) break;
+                    out.write(next);
+                    out.flush();
+                }
+            } catch (IOException | InterruptedException e) {
+                // the reader notices the closed socket and cleans up
+            } finally { kill(); }
+        }
+    }
+
+    private void webSocket(Socket s, InputStream in, OutputStream out, Map<String, String> headers) throws Exception {
         String key = headers.get("sec-websocket-key");
-        if (key == null) { s.close(); return; }
-        String accept = Base64.getEncoder().encodeToString(
-                MessageDigest.getInstance("SHA-1").digest((key + "258EAFA5-E914-47DA-95CA-C5AB0DC85B11").getBytes(StandardCharsets.UTF_8)));
-        String resp = "HTTP/1.1 101 Switching Protocols\r\n" +
-                "Upgrade: websocket\r\n" +
-                "Connection: Upgrade\r\n" +
-                "Sec-WebSocket-Accept: " + accept + "\r\n\r\n";
-        out.write(resp.getBytes(StandardCharsets.UTF_8));
+        if (key == null) { respond(out, 400, "text/plain", utf8("bad request"), false); return; }
+        byte[] sha = MessageDigest.getInstance("SHA-1").digest(utf8(key + "258EAFA5-E914-47DA-95CA-C5AB0DC85B11"));
+        out.write(utf8("HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: "
+                + Ws.base64(sha) + "\r\n\r\n"));
         out.flush();
 
-        WsClient client = new WsClient(s, out);
-        game.addSink(client);
-        ByteArrayOutputStream frag = null;
+        Client client = new Client(s, out);
+        pool.execute(client::writeLoop);
+        ByteArrayOutputStream message = new ByteArrayOutputStream();
         try {
-            while (running && client.open) {
-                Ws.Frame f = Ws.readFrame(in);
-                if (f == null) break;
-                switch (f.opcode) {
-                    case 0x8: client.close(); break;
-                    case 0x9: Ws.writeFrame(out, (byte) 0xA, f.payload); out.flush(); break;
-                    case 0x1:
-                    case 0x0:
-                        if (f.opcode == 0x1) frag = new ByteArrayOutputStream();
-                        if (frag != null) frag.write(f.payload);
-                        if (f.fin) {
-                            String msg = frag.toString(StandardCharsets.UTF_8.name());
-                            frag = null;
-                            onMessage(client, msg);
-                        }
-                        break;
+            s.setSoTimeout(8000); // must introduce itself first; hello() then relaxes this to DEAD_MS
+            while (running) {
+                Ws.Frame f = Ws.read(in, MAX_MESSAGE);
+                if (f == null || f.opcode == 0x8) break;
+                if (f.opcode == 0x9) client.enqueue(Ws.frame(0xA, f.payload));
+                if (f.opcode > 0x2) continue;
+                if (f.opcode != 0x0) message.reset();
+                message.write(f.payload, 0, f.payload.length);
+                if (message.size() > MAX_MESSAGE) break;
+                if (f.fin) { onMessage(client, message.toString("UTF-8")); message.reset(); }
+            }
+        } finally {
+            synchronized (game) {
+                Game.Player p = client.player;
+                if (p != null && clients.get(p.id) == client) { clients.remove(p.id); game.leave(p.id); }
+            }
+            client.finish(0);
+            pauseBriefly(50); // lets the goodbye go out before handle() closes the socket
+        }
+    }
+
+    private void onMessage(Client client, String text) throws IOException {
+        Map<String, Object> m;
+        try { m = Json.obj(Json.parse(text)); } catch (RuntimeException junk) { return; }
+        if (m == null) return;
+        String t = Json.str(m.get("t"));
+        if ("ping".equals(t)) { client.send(Game.map("t", "pong", "ts", m.get("ts"))); return; }
+        if ("hello".equals(t)) { hello(client, m); return; }
+        synchronized (game) {
+            Game.Player p = client.player;
+            if (p == null || p.is("spectator")) return;
+            if ("tilt".equals(t)) game.setAim(p.id, Json.num(m.get("a")), Json.truthy(m.get("m")));
+            else if ("shoot".equals(t)) game.shoot(p.id, Json.num(m.get("a")));
+            else if ("a".equals(t)) {
+                String a = String.valueOf(m.get("a"));
+                switch (a) {
+                    case "start": case "restart": game.start(); break;
+                    case "pause": game.togglePause(); break;
+                    case "resume": game.resume(); break;
+                    case "lobby": game.toLobby(); break;
+                    case "mute": game.setMuted(!game.muted); break;
+                    case "music": game.setMusic(!game.music); break;
                     default: break;
                 }
-                if (f.opcode == 0x8) break;
             }
-        } catch (EOFException ignored) {
-        } catch (Exception e) {
-            // connection dropped
-        } finally {
-            client.open = false;
-            game.removeSink(client);
-            if (client.player != null) game.removePlayer(client.player.id);
-            try { s.close(); } catch (IOException ignored) {}
         }
     }
 
-    @SuppressWarnings("unchecked")
-    private void onMessage(WsClient client, String msg) {
-        Map<String, Object> m;
-        try { m = Json.obj(Json.parse(msg)); } catch (Exception e) { return; }
-        String t = Json.str(m.get("t"));
-        if ("hello".equals(t)) {
-            String roomCode = Json.str(m.get("room"));
-            roomCode = roomCode == null ? "" : roomCode.toUpperCase().trim();
-            if (!game.room.equals(roomCode)) {
-                client.send(Json.write(err("No room " + roomCode)));
-                client.close();
-                return;
-            }
-            String role = Json.str(m.get("role"));
-            String name = Json.str(m.get("name"));
-            Game.Player p;
-            if ("display".equals(role)) {
-                if (game.display != null && game.display.ws != null && game.display.ws != client) {
-                    ((WsClient) game.display.ws).close();
-                }
-                if (game.display != null && game.display.ws == client) {
-                    p = game.display;
-                } else if (game.display != null) {
-                    p = game.display; // reattach
-                } else {
-                    p = new Game.Player(1, name != null && !name.isEmpty() ? name : tvName, "display",
-                            Game.PALETTE[0]);
-                }
-                p.ws = client;
-                synchronized (game) {
-                    if (!game.players.containsKey(p.id)) game.addPlayer(p);
-                    else { game.emit(joinEv(p)); game.broadcastLobby(); }
-                }
-            } else {
-                long remotes = game.players.values().stream().filter(x -> "remote".equals(x.role)).count();
-                if (remotes >= 4) {
-                    client.send(Json.write(err("Room full (4 players max)")));
-                    client.close();
-                    return;
-                }
-                int id;
-                synchronized (game) { id = nextPlayerId++; }
-                p = new Game.Player(id, name != null && !name.isEmpty() ? name : "Player " + id, "remote",
-                        Game.PALETTE[(id - 1) % Game.PALETTE.length]);
-                p.ws = client;
-                game.addPlayer(p);
-            }
-            client.game = game;
-            client.player = p;
-            Map<String, Object> w = new LinkedHashMap<>();
-            w.put("t", "welcome");
-            w.put("room", game.room);
-            w.put("you", p.id);
-            w.put("role", p.role);
-            w.put("w", Game.W);
-            w.put("h", Game.H);
-            w.put("muted", game.muted);
-            w.put("best", game.best);
-            w.put("phase", game.phase);
-            client.send(Json.write(w));
-            game.broadcastLobby();
+    private void hello(Client client, Map<String, Object> m) throws IOException {
+        boolean display = "display".equals(m.get("role"));
+        String wanted = m.get("room") == null ? "" : String.valueOf(m.get("room")).toUpperCase(Locale.ROOT).trim();
+        // The TV itself always gets in; everybody else needs the code on the screen.
+        if (!wanted.equals(game.room) && !(display && client.sock.getInetAddress().isLoopbackAddress())) {
+            refuse(client, "room", "No room " + (wanted.length() > 8 ? wanted.substring(0, 8) : wanted));
             return;
         }
-        Game.Player p = client.player;
-        if (p == null) return;
-        if ("tilt".equals(t)) {
-            game.setTilt(p.id, Json.num(m.get("a")));
-        } else if ("shoot".equals(t)) {
-            game.shoot(p.id);
-        } else if ("a".equals(t)) {
-            String a = Json.str(m.get("a"));
-            if ("start".equals(a) || "restart".equals(a)) game.start(p.id);
-            else if ("pause".equals(a)) game.togglePause(p.id);
-            else if ("mute".equals(a)) game.setMuted(!game.muted);
-        } else if ("ping".equals(t)) {
-            Map<String, Object> pong = new LinkedHashMap<>();
-            pong.put("t", "pong");
-            pong.put("ts", m.get("ts"));
-            client.send(Json.write(pong));
+        byte[] rnd = new byte[8];
+        random.nextBytes(rnd);
+        StringBuilder fresh = new StringBuilder(16);
+        for (byte b : rnd) fresh.append(Character.forDigit((b >> 4) & 15, 16)).append(Character.forDigit(b & 15, 16));
+        Client old;
+        synchronized (game) {
+            if (client.player != null) return;
+            Game.Player p = game.join(display ? "display" : "remote", display ? tvName : Json.str(m.get("name")), Json.str(m.get("tok")), fresh.toString());
+            if (p == null) { old = null; }
+            else {
+                client.send(Game.map("t", "welcome", "room", game.room, "you", p.id, "role", p.role, "tok", p.tok, "name", p.name,
+                        "w", Game.W, "h", Game.H, "tv", tvName, "muted", game.muted, "music", game.music, "best", game.best,
+                        "phase", game.phase, "addr", display ? address : null));
+                client.enqueue(Ws.text(game.lobby()));
+                client.player = p;
+                old = clients.put(p.id, client);
+            }
         }
+        if (client.player == null) { refuse(client, "full", "The room is full"); return; }
+        client.sock.setSoTimeout(DEAD_MS); // pings go out every HEARTBEAT_MS, so a live client is never this quiet
+        if (old != null && old != client) old.finish(REPLACED);
     }
 
-    private Map<String, Object> joinEv(Game.Player p) {
-        Map<String, Object> ev = new LinkedHashMap<>();
-        ev.put("t", "e"); ev.put("k", "join"); ev.put("p", game.pub(p));
-        return ev;
-    }
-
-    private static Map<String, Object> err(String msg) {
-        Map<String, Object> m = new LinkedHashMap<>();
-        m.put("t", "err"); m.put("msg", msg);
-        return m;
+    private static void refuse(Client client, String code, String msg) {
+        pauseBriefly(400); // slows code guessing
+        client.send(Game.map("t", "err", "code", code, "msg", msg));
+        client.finish(0);
     }
 
     /** Minimal WebSocket framing. */
-    public static final class Ws {
-        public static final class Frame {
-            public boolean fin;
-            public int opcode;
-            public byte[] payload;
-        }
+    static final class Ws {
+        static final class Frame { boolean fin; int opcode; byte[] payload; }
 
-        public static Frame readFrame(InputStream in) throws IOException {
+        /** @return the next frame, or null when the other side closed the connection */
+        static Frame read(InputStream in, int max) throws IOException {
             int b0 = in.read();
             if (b0 == -1) return null;
-            int b1 = in.read();
-            if (b1 == -1) throw new EOFException();
+            int b1 = readByte(in);
             Frame f = new Frame();
             f.fin = (b0 & 0x80) != 0;
             f.opcode = b0 & 0x0F;
-            boolean masked = (b1 & 0x80) != 0;
             long len = b1 & 0x7F;
-            if (len == 126) {
-                len = ((long) readByte(in) << 8) | readByte(in);
-            } else if (len == 127) {
-                len = 0;
-                for (int i = 0; i < 8; i++) len = (len << 8) | readByte(in);
-            }
-            if (len > 1 << 20) throw new IOException("frame too large");
+            if (len == 126) len = ((long) readByte(in) << 8) | readByte(in);
+            else if (len == 127) { len = 0; for (int i = 0; i < 8; i++) len = (len << 8) | readByte(in); }
+            if (len < 0 || len > max) throw new IOException("frame too large");
             byte[] mask = new byte[4];
+            boolean masked = (b1 & 0x80) != 0;
             if (masked) readFully(in, mask);
-            byte[] payload = new byte[(int) len];
-            readFully(in, payload);
-            if (masked) for (int i = 0; i < payload.length; i++) payload[i] ^= mask[i & 3];
-            f.payload = payload;
+            f.payload = new byte[(int) len];
+            readFully(in, f.payload);
+            if (masked) for (int i = 0; i < f.payload.length; i++) f.payload[i] ^= mask[i & 3];
             return f;
         }
-
         private static int readByte(InputStream in) throws IOException {
             int b = in.read();
             if (b == -1) throw new EOFException();
             return b;
         }
-
         private static void readFully(InputStream in, byte[] buf) throws IOException {
-            int off = 0;
-            while (off < buf.length) {
+            for (int off = 0; off < buf.length; ) {
                 int n = in.read(buf, off, buf.length - off);
                 if (n == -1) throw new EOFException();
                 off += n;
             }
         }
 
-        public static void writeFrame(OutputStream out, byte opcode, byte[] payload) throws IOException {
-            out.write(0x80 | (opcode & 0x0F));
-            int len = payload.length;
-            if (len < 126) out.write(len);
-            else if (len < 65536) {
-                out.write(126);
-                out.write((len >> 8) & 0xFF);
-                out.write(len & 0xFF);
-            } else {
-                out.write(127);
-                for (int i = 7; i >= 0; i--) out.write((int) ((len >> (8 * i)) & 0xFF));
-            }
-            out.write(payload);
+        static byte[] text(String s) { return frame(0x1, utf8(s)); }
+        /** A complete, unmasked server frame, ready to be written to any number of clients. */
+        static byte[] frame(int opcode, byte[] payload) {
+            int len = payload.length, head = len < 126 ? 2 : len < 65536 ? 4 : 10;
+            byte[] f = new byte[head + len];
+            f[0] = (byte) (0x80 | opcode);
+            if (head == 2) f[1] = (byte) len;
+            else if (head == 4) { f[1] = 126; f[2] = (byte) (len >> 8); f[3] = (byte) len; }
+            else { f[1] = 127; for (int i = 0; i < 4; i++) f[9 - i] = (byte) (len >> (8 * i)); }
+            System.arraycopy(payload, 0, f, head, len);
+            return f;
         }
 
-        public static void writeText(OutputStream out, String s) throws IOException {
-            writeFrame(out, (byte) 0x1, s.getBytes(StandardCharsets.UTF_8));
+        /** java.util.Base64 only exists from Android 8 (API 26); Fire OS 5 and 6 are older. */
+        static String base64(byte[] d) {
+            String abc = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+            StringBuilder b = new StringBuilder((d.length + 2) / 3 * 4);
+            for (int i = 0; i < d.length; i += 3) {
+                int left = d.length - i;
+                int v = (d[i] & 255) << 16 | (left > 1 ? (d[i + 1] & 255) << 8 : 0) | (left > 2 ? d[i + 2] & 255 : 0);
+                b.append(abc.charAt(v >> 18)).append(abc.charAt(v >> 12 & 63))
+                        .append(left > 1 ? abc.charAt(v >> 6 & 63) : '=').append(left > 2 ? abc.charAt(v & 63) : '=');
+            }
+            return b.toString();
         }
     }
 
-    // ---------------- JVM entry point (tests / dev) ----------------
+    // ---------------------------------------------------------------- JVM entry point (tests / dev)
     public static void main(String[] args) throws Exception {
-        int port = args.length > 0 ? Integer.parseInt(args[0]) : 8080;
-        String webroot = args.length > 1 ? args[1] : "public";
-        String name = args.length > 2 ? args[2] : "Dev TV";
-        MiniServer server = new MiniServer(new FileAssetSource(new File(webroot)), name, port, null, 0);
-        System.out.println("Balloon Blitz server: http://0.0.0.0:" + server.getPort() + "/  room=" + server.getRoom() + "  udp discovery on " + DISCOVERY_PORT);
+        int port = args.length > 0 ? Integer.parseInt(args[0]) : PORT;
+        File web = new File(args.length > 1 ? args[1] : "public");
+        MiniServer server = new MiniServer(new FileAssetSource(web), args.length > 2 ? args[2] : "Dev TV", port, System.getenv("ROOM"), 0, null);
+        System.out.println("Balloon Blitz server  room=" + server.getRoom() + "\n  TV screen:  http://localhost:" + server.getPort()
+                + "/\n  Phone:      http://" + server.getAddress() + "/remote?room=" + server.getRoom());
         Thread.currentThread().join();
     }
 }

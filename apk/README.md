@@ -1,8 +1,10 @@
-# Signed APKs
+# Signed apps, ready to install
 
-Sideload builds of Balloon Blitz (committed here because GitHub Releases may be blocked in this environment):
+- `balloon-blitz-tv.apk` goes on the Fire TV
+- `balloon-blitz-remote.apk` goes on the Android phone
 
-- `balloon-blitz-tv.apk` — install on the Fire TV / Fire TV Stick (`adb install`)
-- `balloon-blitz-remote.apk` — install on the Android phone
+Both devices must be on the same Wi-Fi. How to install them is in the [main README](../README.md#install).
 
-Both apps must be on the same Wi-Fi. If you rebuild with a different signing key, uninstall the old app first.
+These files are built by `scripts/build-apks.sh` on GitHub ("Build and test" workflow) and checked by
+`tools/verify-apks.sh`. If Android refuses to install one over an older version, uninstall the old
+version first: it was signed with a different key.

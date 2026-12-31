@@ -1,90 +1,70 @@
 #!/usr/bin/env bash
-# Balloon Blitz — sandbox build recipe: JDK17 + Android cmdline-tools + Gradle 8.7, then sign.
-# Usage: bash scripts/build-apks.sh   (run from the repo root)
+# Builds, signs and checks both apps. The results land in apk/.
+#   bash scripts/build-apks.sh
+# Uses the Android SDK in $ANDROID_HOME and the JDK in $JAVA_HOME (17 or newer) when they are there,
+# otherwise downloads its own copies into .build-tools/ (Linux x64).
+#
+# Signing: set KEYSTORE_FILE and KEYSTORE_PASSWORD to use your own key. Without them a key is made
+# once in .build-tools/. Keep that folder: an app can only be updated by an APK with the same key.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 ROOT="$PWD"
 TOOLS="$ROOT/.build-tools"
 mkdir -p "$TOOLS"
+fetch() { [ -s "$2" ] || { echo "downloading $1"; curl -fsSL --retry 3 -o "$2.part" "$1" && mv "$2.part" "$2"; }; }
 
-dl() { # dl <url> <out>
-  if [ ! -s "$2" ]; then
-    echo "downloading $1"
-    node -e "
-      (async()=>{const r=await fetch(process.argv[1],{signal:AbortSignal.timeout(600000)});
-      if(!r.ok) throw new Error('HTTP '+r.status);
-      require('fs').writeFileSync(process.argv[2],Buffer.from(await r.arrayBuffer()));})().catch(e=>{console.error(e);process.exit(1)});
-    " "$1" "$2"
+# 1. JDK
+java_ok() { [ -x "$1/bin/javac" ] && [ "$("$1/bin/javac" -version 2>&1 | sed -n 's/^javac \([0-9]*\).*/\1/p')" -ge 17 ]; }
+if ! { [ -n "${JAVA_HOME:-}" ] && java_ok "$JAVA_HOME"; }; then
+  if [ ! -x "$TOOLS/jdk/bin/javac" ]; then
+    fetch "https://api.adoptium.net/v3/binary/latest/17/ga/linux/x64/jdk/hotspot/normal/eclipse" "$TOOLS/jdk17.tar.gz"
+    mkdir -p "$TOOLS/jdk" && tar xzf "$TOOLS/jdk17.tar.gz" -C "$TOOLS/jdk" --strip-components=1
   fi
-}
-
-# 1. JDK 17
-if [ ! -x "$TOOLS/jdk/bin/java" ]; then
-  dl "https://api.adoptium.net/v3/binary/latest/17/ga/linux/x64/jdk/hotspot/normal/eclipse" "$TOOLS/jdk17.tar.gz"
-  mkdir -p "$TOOLS/jdk-raw" && tar xzf "$TOOLS/jdk17.tar.gz" -C "$TOOLS/jdk-raw"
-  mv "$TOOLS"/jdk-raw/jdk-* "$TOOLS/jdk"
+  export JAVA_HOME="$TOOLS/jdk"
 fi
-export JAVA_HOME="$TOOLS/jdk"
 export PATH="$JAVA_HOME/bin:$PATH"
-java -version
 
-# 2. Android cmdline-tools (sdkmanager expects layout cmdline-tools/latest/bin/sdkmanager)
-if [ ! -x "$TOOLS/cmdline-tools/latest/bin/sdkmanager" ]; then
-  dl "https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip" "$TOOLS/cmdline-tools.zip"
-  rm -rf "$TOOLS/cmdline-tools" "$TOOLS/cmdline-tools-tmp"
-  mkdir -p "$TOOLS/cmdline-tools-tmp" "$TOOLS/cmdline-tools"
-  unzip -q "$TOOLS/cmdline-tools.zip" -d "$TOOLS/cmdline-tools-tmp"
-  mv "$TOOLS/cmdline-tools-tmp/cmdline-tools" "$TOOLS/cmdline-tools/latest"
-  rm -rf "$TOOLS/cmdline-tools-tmp"
+# 2. Android SDK
+if [ -z "${ANDROID_HOME:-}" ] || [ ! -d "$ANDROID_HOME" ]; then
+  export ANDROID_HOME="$TOOLS/sdk"
+  if [ ! -x "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" ]; then
+    fetch "https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip" "$TOOLS/cmdline-tools.zip"
+    mkdir -p "$ANDROID_HOME/cmdline-tools" && unzip -q -o "$TOOLS/cmdline-tools.zip" -d "$ANDROID_HOME/cmdline-tools"
+    mv "$ANDROID_HOME/cmdline-tools/cmdline-tools" "$ANDROID_HOME/cmdline-tools/latest"
+  fi
 fi
-export ANDROID_HOME="$TOOLS/sdk"
-export ANDROID_SDK_ROOT="$ANDROID_HOME"
-mkdir -p "$ANDROID_HOME"
-
-set +o pipefail
-yes | "$TOOLS/cmdline-tools/latest/bin/sdkmanager" --sdk_root="$ANDROID_HOME" --licenses > /dev/null
-set -o pipefail
-"$TOOLS/cmdline-tools/latest/bin/sdkmanager" --sdk_root="$ANDROID_HOME" "platforms;android-34" "build-tools;34.0.0" "platform-tools" > /dev/null
+BT="$ANDROID_HOME/build-tools/34.0.0"
+if [ ! -x "$BT/apksigner" ] || [ ! -d "$ANDROID_HOME/platforms/android-34" ]; then
+  SDKM=$(ls "$ANDROID_HOME"/cmdline-tools/*/bin/sdkmanager | tail -1)
+  (yes || true) | "$SDKM" --sdk_root="$ANDROID_HOME" --licenses > /dev/null
+  "$SDKM" --sdk_root="$ANDROID_HOME" "platforms;android-34" "build-tools;34.0.0" > /dev/null
+fi
 echo "sdk.dir=$ANDROID_HOME" > android/local.properties
 
-# 3. Gradle 8.7
-if [ ! -x "$TOOLS/gradle/bin/gradle" ]; then
-  dl "https://services.gradle.org/distributions/gradle-8.7-bin.zip" "$TOOLS/gradle-8.7-bin.zip"
-  mkdir -p "$TOOLS/gradle-raw" && unzip -q "$TOOLS/gradle-8.7-bin.zip" -d "$TOOLS/gradle-raw"
-  mv "$TOOLS"/gradle-raw/gradle-* "$TOOLS/gradle"
+# 3. Build both flavors (the wrapper brings its own Gradle 8.7)
+build() { (cd android && ./gradlew --no-daemon :app:assembleTvRelease :app:assembleRemoteRelease); }
+build || { echo "Building failed. Trying once more, in case it was only a download..."; sleep 15; build; }
+
+# 4. Sign (N5: the password lives in a chmod 600 file or in the environment, never in git)
+if [ -z "${KEYSTORE_FILE:-}" ]; then
+  KEYSTORE_FILE="$TOOLS/keystore.jks"
+  if [ ! -f "$KEYSTORE_FILE" ]; then
+    (umask 077 && head -c 24 /dev/urandom | base64 > "$TOOLS/keystore.pass")
+    KEYSTORE_PASSWORD="$(cat "$TOOLS/keystore.pass")"; export KEYSTORE_PASSWORD
+    keytool -genkeypair -keystore "$KEYSTORE_FILE" -alias balloonblitz -keyalg RSA -keysize 2048 -validity 10000 \
+      -storepass:env KEYSTORE_PASSWORD -keypass:env KEYSTORE_PASSWORD -dname "CN=Balloon Blitz, O=mtabrzai" > /dev/null
+  fi
+  KEYSTORE_PASSWORD="$(cat "$TOOLS/keystore.pass")"
 fi
-
-# 4. Build both flavors
-cd android
-"$TOOLS/gradle/bin/gradle" --no-daemon :app:assembleTvRelease :app:assembleRemoteRelease
-
-TV_APK=app/build/outputs/apk/tv/release/app-tv-release-unsigned.apk
-RM_APK=app/build/outputs/apk/remote/release/app-remote-release-unsigned.apk
-
-# 5. Sign (keystore password in a chmod 600 file, never printed/committed)
-cd "$ROOT"
-KEYSTORE="$TOOLS/keystore.jks"
-PASSFILE="$TOOLS/keystore.pass"
-if [ ! -f "$KEYSTORE" ]; then
-  node -e "require('fs').writeFileSync(process.argv[1], require('crypto').randomBytes(24).toString('base64'))" "$PASSFILE"
-  chmod 600 "$PASSFILE"
-  export KS_PASS="$(cat "$PASSFILE")"
-  keytool -genkeypair -keystore "$KEYSTORE" -alias balloonblitz -keyalg RSA -keysize 2048 -validity 10000 \
-    -storepass "$KS_PASS" -keypass "$KS_PASS" -dname "CN=Balloon Blitz, OU=dev, O=mtabrzai, C=US" > /dev/null
-fi
-export KS_PASS="$(cat "$PASSFILE")"
+export KEYSTORE_PASSWORD
 mkdir -p apk
-for pair in "tv:$TV_APK:balloon-blitz-tv.apk" "remote:$RM_APK:balloon-blitz-remote.apk"; do
-  flavor="${pair%%:*}"; rest="${pair#*:}"; src="${rest%%:*}"; out="${rest#*:}"
-  "$ANDROID_HOME/build-tools/34.0.0/zipalign" -f 4 "android/$src" "$TOOLS/$flavor-aligned.apk"
-  "$ANDROID_HOME/build-tools/34.0.0/apksigner" sign --ks "$KEYSTORE" --ks-pass "env:KS_PASS" --key-pass "env:KS_PASS" \
-    --out "apk/$out" "$TOOLS/$flavor-aligned.apk"
-  "$ANDROID_HOME/build-tools/34.0.0/apksigner" verify --print-certs "apk/$out" > /dev/null
-  echo "signed apk/$out"
+for flavor in tv remote; do
+  "$BT/zipalign" -f 4 "android/app/build/outputs/apk/$flavor/release/app-$flavor-release-unsigned.apk" "$TOOLS/$flavor-aligned.apk"
+  "$BT/apksigner" sign --ks "$KEYSTORE_FILE" --ks-pass env:KEYSTORE_PASSWORD --key-pass env:KEYSTORE_PASSWORD \
+    --out "apk/balloon-blitz-$flavor.apk" "$TOOLS/$flavor-aligned.apk"
+  rm -f "apk/balloon-blitz-$flavor.apk.idsig"
+  echo "signed apk/balloon-blitz-$flavor.apk"
 done
 
-# 6. Verify
-for a in apk/balloon-blitz-tv.apk apk/balloon-blitz-remote.apk; do
-  "$ANDROID_HOME/build-tools/34.0.0/aapt2" dump badging "$a" | head -3
-done
-echo "BUILD OK"
+# 5. Check what came out
+bash tools/verify-apks.sh

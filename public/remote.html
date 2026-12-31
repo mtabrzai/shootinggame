@@ -2,47 +2,95 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#0b0620">
 <title>Balloon Blitz Remote</title>
+<link rel="icon" type="image/png" href="img/icon.png">
+<link rel="apple-touch-icon" href="img/icon.png">
 <link rel="stylesheet" href="css/style.css">
+<link rel="stylesheet" href="css/remote.css">
 </head>
-<body id="remote-body">
+<body>
 
-<div id="status-pill">connecting…</div>
-<div id="mini-btns">
-  <button class="mini-btn" id="btn-mute" title="mute">🔊</button>
-  <button class="mini-btn" id="btn-quit" title="disconnect">✕</button>
-</div>
-
-<!-- pairing card -->
-<div id="pair-card" hidden>
-  <div style="font-size:30px;font-weight:900;letter-spacing:3px;">BALLOON<span style="color:#ff6de1">BLITZ</span></div>
-  <div style="margin-top:6px;color:#b9c6ff;">enter the code shown on the TV</div>
-  <input id="pair-name" maxlength="14" placeholder="your name" autocomplete="off">
-  <br>
-  <input id="pair-room" maxlength="4" placeholder="CODE" autocomplete="off">
-  <br>
-  <button id="pair-go">JOIN</button>
-  <div id="pair-err"></div>
+<!-- pairing: type the code from the TV on big keys, no system keyboard needed -->
+<div id="pair-card">
+  <div class="pair-left">
+    <div class="logo">BALLOON <span>BLITZ</span></div>
+    <!-- the name comes first: the fourth letter of the code joins at once, and up here the phone's keyboard does not cover it -->
+    <input id="pair-name" maxlength="14" placeholder="Your name (optional)" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="done">
+    <div id="pair-tip">Enter the code shown on the TV</div>
+    <div id="pair-code"><span></span><span></span><span></span><span></span></div>
+    <div id="pair-err"></div>
+    <button id="pair-go">JOIN</button>
+  </div>
+  <div id="keypad"></div>
 </div>
 
 <!-- controller -->
-<div id="controller" hidden style="display:flex;flex-direction:column;align-items:center;width:100%;">
-  <div id="aim-area"><canvas id="aim-canvas"></canvas></div>
-  <div id="ctrl-row">
-    <div id="pad-left">
-      <button class="nudge" id="btn-left">◀</button>
-      <button class="nudge" id="btn-right">▶</button>
-    </div>
-    <button id="shoot">SHOOT</button>
+<div id="controller" hidden>
+  <div id="topbar">
+    <div id="status-pill"><i id="led"></i><span id="status-text">Connecting&hellip;</span></div>
+    <button class="round" id="btn-pause" aria-label="Pause"><i class="ico-pause"></i></button>
+    <button class="round" id="btn-mute" aria-label="Sound"><i class="icon-on"></i></button>
+    <button class="round" id="btn-set" aria-label="Settings"><i class="ico-gear"></i></button>
+    <button class="round" id="btn-quit" aria-label="Disconnect"><i class="ico-x"></i></button>
   </div>
+
   <div id="remote-hud">
-    <span id="rh-me"></span>
-    <span id="rh-score"></span>
-    <span id="rh-wave"></span>
-    <span id="rh-lives"></span>
+    <div id="rh-me"></div>
+    <div id="rh-score">0</div>
+    <div id="rh-combo"></div>
+    <div id="rh-game"><span id="rh-wave"></span><span id="rh-lives"></span></div>
+  </div>
+
+  <div id="aim-area">
+    <canvas id="aim-canvas"></canvas>
+    <div id="aim-msg"></div>
+  </div>
+
+  <div id="pad-left">
+    <button class="nudge" id="btn-left" aria-label="Aim left"><i></i></button>
+    <button class="nudge" id="btn-right" aria-label="Aim right"><i></i></button>
+  </div>
+
+  <!-- the whole corner fires, so nobody has to look away from the TV -->
+  <div id="shoot" role="button" aria-label="Shoot"><div id="shoot-face"><b>SHOOT</b><small></small></div></div>
+</div>
+
+<!-- settings -->
+<div id="sheet" class="shade" hidden>
+  <div class="panel">
+    <button class="round close" id="set-close" aria-label="Close"><i class="ico-x"></i></button>
+    <h2>Settings</h2>
+    <div class="row"><span>Your name</span><input id="set-name" maxlength="14" autocomplete="off" spellcheck="false" enterkeyhint="done"></div>
+    <div class="tilt-only">
+      <button class="wide" id="set-center">Hold the phone comfortably, then tap to set <b>straight ahead</b></button>
+      <label>Tilt sensitivity</label>
+      <div class="seg" id="set-sens"><button data-v="low">Low</button><button data-v="mid">Normal</button><button data-v="high">High</button></div>
+    </div>
+    <div class="native-only">
+      <label>How you hold the phone</label>
+      <div class="seg" id="set-hold"><button data-v="side">Sideways</button><button data-v="up">Upright</button></div>
+    </div>
+    <div class="row tilt-only"><span>Reverse tilt direction</span><button class="sw" id="set-flip"></button></div>
+    <div class="row"><span>Vibration</span><button class="sw" id="set-buzz"></button></div>
+    <div class="row"><span>Music on the TV</span><button class="sw" id="set-music"></button></div>
+    <button class="wide" id="set-find" hidden>Find another TV</button>
   </div>
 </div>
+
+<!-- connection trouble -->
+<div id="lost" class="shade" hidden>
+  <div class="panel small">
+    <div class="spinner" id="lost-spin"></div>
+    <h2 id="lost-title">Reconnecting&hellip;</h2>
+    <p id="lost-text">Your score is safe.</p>
+    <button class="wide" id="lost-retry" hidden>Try again</button>
+    <button class="wide" id="lost-find" hidden>Find my TV</button>
+  </div>
+</div>
+
+<div id="note" hidden></div>
 
 <script src="js/proto.js"></script>
 <script src="js/remote.js"></script>

@@ -7,6 +7,8 @@ import java.util.Map;
 
 /** Minimal JSON parser/serializer (dependency-free; Android's org.json is not on the JVM). */
 public final class Json {
+    private static final int MAX_DEPTH = 16; // game messages are flat; anything deeper is junk
+
     private Json() {}
 
     public static Object parse(String s) {
@@ -18,15 +20,19 @@ public final class Json {
     }
 
     private static final class Parser {
-        final String s; int pos;
+        final String s; int pos, depth;
         Parser(String s) { this.s = s; }
         void ws() { while (pos < s.length() && Character.isWhitespace(s.charAt(pos))) pos++; }
         char peek() { ws(); if (pos >= s.length()) throw new RuntimeException("eof"); return s.charAt(pos); }
         Object value() {
             char c = peek();
             switch (c) {
-                case '{': return obj();
-                case '[': return arr();
+                case '{':
+                case '[':
+                    if (++depth > MAX_DEPTH) throw new RuntimeException("nested too deep");
+                    Object v = c == '{' ? obj() : arr();
+                    depth--;
+                    return v;
                 case '"': return str();
                 case 't': expect("true"); return Boolean.TRUE;
                 case 'f': expect("false"); return Boolean.FALSE;
@@ -103,8 +109,9 @@ public final class Json {
     @SuppressWarnings("unchecked")
     public static List<Object> arr(Object o) { return (List<Object>) o; }
     public static String str(Object o) { return o == null ? null : o.toString(); }
-    public static double num(Object o) { return ((Number) o).doubleValue(); }
-    public static long lng(Object o) { return ((Number) o).longValue(); }
+    /** Number value, or NaN when o is missing or not a number. */
+    public static double num(Object o) { return o instanceof Number ? ((Number) o).doubleValue() : Double.NaN; }
+    public static boolean truthy(Object o) { return o instanceof Boolean ? (Boolean) o : o instanceof Number && ((Number) o).doubleValue() != 0; }
 
     public static String write(Object o) {
         StringBuilder b = new StringBuilder();
@@ -162,7 +169,7 @@ public final class Json {
                 case '\r': b.append("\\r"); break;
                 case '\t': b.append("\\t"); break;
                 default:
-                    if (c < 0x20) b.append(String.format("\\u%04x", (int) c));
+                    if (c < 0x20) b.append("\\u00").append(Character.forDigit(c >> 4, 16)).append(Character.forDigit(c & 15, 16));
                     else b.append(c);
             }
         }

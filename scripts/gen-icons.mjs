@@ -1,129 +1,91 @@
-// Generates launcher icons (mipmap-*) and the TV banner (320x180) as PNGs. No dependencies.
+// Paints the launcher icons and the Fire TV banner with the game's own artwork (public/js/art.js),
+// so they always match what is on screen. Run: npm run icons   (needs Chrome)
 import fs from 'node:fs';
 import path from 'node:path';
-import zlib from 'node:zlib';
 import { fileURLToPath } from 'node:url';
+import { launchChrome } from '../test/chrome.mjs';
 
-const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'android', 'app', 'src');
+const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
+const res = path.join(root, 'android', 'app', 'src');
+const read = (f) => fs.readFileSync(path.join(root, 'public', f));
 
-function crc32(buf) {
-  let table = crc32.table;
-  if (!table) {
-    table = crc32.table = new Int32Array(256);
-    for (let n = 0; n < 256; n++) {
-      let c = n;
-      for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1;
-      table[n] = c;
-    }
+const browser = await launchChrome();
+const page = await browser.newPage();
+await page.setContent('<!DOCTYPE html><body></body>');
+for (const f of ['js/proto.js', 'js/art.js']) await page.evaluate(read(f).toString());
+await page.evaluate(async (font) => {
+  const f = new FontFace('Lilita One', `url(data:font/woff2;base64,${font})`);
+  document.fonts.add(await f.load());
+}, read('fonts/lilita-one.woff2').toString('base64'));
+
+await page.evaluate(() => {
+  const A = window.BBArt;
+  const canvas = (w, h) => Object.assign(document.createElement('canvas'), { width: w, height: h });
+  const png = (c) => c.toDataURL('image/png').split(',')[1];
+
+  /** Night sky for the icons, in a 108x108 field. */
+  function back(g) {
+    const l = g.createLinearGradient(0, 0, 0, 108);
+    l.addColorStop(0, '#120840'); l.addColorStop(0.6, '#4a1f96'); l.addColorStop(1, '#c0489a');
+    g.fillStyle = l; g.fillRect(0, 0, 108, 108);
+    g.fillStyle = 'rgba(255,255,255,0.85)';
+    [[18, 22, .9], [88, 18, 1.1], [30, 78, .7], [92, 62, .8], [12, 55, .7], [70, 10, .6], [50, 96, .6], [96, 88, .8], [40, 12, .7]].forEach(([x, y, r]) => { g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); });
   }
-  let c = 0xFFFFFFFF;
-  for (let i = 0; i < buf.length; i++) c = table[(c ^ buf[i]) & 0xFF] ^ (c >>> 8);
-  return (c ^ 0xFFFFFFFF) >>> 0;
-}
-function chunk(type, data) {
-  const out = Buffer.alloc(8 + data.length + 4);
-  out.writeUInt32BE(data.length, 0);
-  out.write(type, 4, 'ascii');
-  data.copy(out, 8);
-  out.writeUInt32BE(crc32(Buffer.concat([Buffer.from(type, 'ascii'), data])), 8 + data.length);
-  return out;
-}
-function png(width, height, rgba) {
-  const sig = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]);
-  const ihdr = Buffer.alloc(13);
-  ihdr.writeUInt32BE(width, 0); ihdr.writeUInt32BE(height, 4);
-  ihdr[8] = 8; ihdr[9] = 6; ihdr[10] = 0; ihdr[11] = 0; ihdr[12] = 0;
-  const raw = Buffer.alloc((width * 4 + 1) * height);
-  for (let y = 0; y < height; y++) {
-    raw[y * (width * 4 + 1)] = 0;
-    rgba.copy(raw, y * (width * 4 + 1) + 1, y * width * 4, (y + 1) * width * 4);
+  /** Balloon in the cross-hairs; everything important is inside the 66-unit safe zone. */
+  function front(g) {
+    g.save();
+    g.translate(54, 51);
+    g.strokeStyle = 'rgba(255,255,255,0.75)'; g.lineWidth = 1.3; g.lineCap = 'round';
+    g.beginPath(); g.moveTo(0, 23); g.bezierCurveTo(3, 28, -4, 31, 0, 36); g.stroke();
+    A.paintBalloon(g, 19, 7);
+    g.restore();
+    g.strokeStyle = '#ffe14d'; g.lineWidth = 3.4; g.lineCap = 'round';
+    for (let i = 0; i < 4; i++) { g.beginPath(); g.arc(54, 52, 28.5, i * Math.PI / 2 + 0.3, (i + 1) * Math.PI / 2 - 0.3); g.stroke(); }
+    for (let i = 0; i < 4; i++) { const a = i * Math.PI / 2, c = Math.cos(a), s = Math.sin(a); g.beginPath(); g.moveTo(54 + c * 24, 52 + s * 24); g.lineTo(54 + c * 32, 52 + s * 32); g.stroke(); }
   }
-  const idat = zlib.deflateSync(raw, { level: 9 });
-  return Buffer.concat([sig, chunk('IHDR', ihdr), chunk('IDAT', idat), chunk('IEND', Buffer.alloc(0))]);
-}
+  window.icon = (size, part) => {
+    const c = canvas(size, size), g = c.getContext('2d');
+    if (part) { g.scale(size / 108, size / 108); (part === 'back' ? back : front)(g); return png(c); }
+    // old launchers (before Android 8) show the picture as it is: rounded square, less margin
+    g.beginPath(); g.roundRect(size * 0.04, size * 0.04, size * 0.92, size * 0.92, size * 0.2); g.clip();
+    g.scale(size / 78, size / 78); g.translate(-15, -14); back(g); front(g);
+    return png(c);
+  };
+  window.banner = (k) => {
+    const c = canvas(320 * k, 180 * k), g = c.getContext('2d');
+    g.scale(k, k);
+    const S = A.build(k / 3, 1920, 1080);
+    g.drawImage(S.sky.img, -30, -26, 384, 216);
+    const at = (x, y, rot, fn) => { g.save(); g.translate(x, y); g.rotate(rot); fn(); g.restore(); };
+    at(40, 52, -0.12, () => A.paintBalloon(g, 25, 4));
+    at(283, 48, 0.14, () => A.paintBalloon(g, 22, 0));
+    at(24, 118, -0.05, () => A.paintGold(g, 15));
+    at(299, 113, 0.1, () => A.paintBomb(g, 14));
+    const line = (text, y, size, shift) => {
+      g.font = `${size}px "Lilita One"`; g.textAlign = 'left'; g.lineJoin = 'round';
+      const w = [...text].map((ch) => g.measureText(ch).width + 1.5), total = w.reduce((a, b) => a + b);
+      let x = 160 - total / 2;
+      [...text].forEach((ch, i) => {
+        g.fillStyle = '#1a0a48'; g.strokeStyle = '#1a0a48'; g.lineWidth = 5; g.strokeText(ch, x, y + 2.5); g.fillText(ch, x, y + 3);
+        g.fillStyle = A.COLORS[(i * 3 + shift) % 8][1]; g.fillText(ch, x, y);
+        x += w[i];
+      });
+    };
+    line('BALLOON', 84, 49, 4);
+    line('BLITZ', 143, 62, 1);
+    return png(c);
+  };
+});
 
-function lerp(a, b, t) { return a + (b - a) * t; }
-function sky(u, v) { // u,v in 0..1 ; returns [r,g,b]
-  const stops = [[7, 3, 24], [27, 16, 80], [59, 26, 110], [91, 42, 142]];
-  const t = v * (stops.length - 1);
-  const i = Math.min(stops.length - 2, Math.floor(t));
-  const f = t - i;
-  return [lerp(stops[i][0], stops[i + 1][0], f), lerp(stops[i][1], stops[i + 1][1], f), lerp(stops[i][2], stops[i + 1][2], f)];
-}
-
-function drawBalloon(px, cx, cy, r, color, highlight) {
-  const d = r * 2;
-  for (let y = 0; y < d; y++) {
-    for (let x = 0; x < d; x++) {
-      const nx = (x - r) / r, ny = (y - r) / (r * 1.12);
-      const q = nx * nx + ny * ny;
-      if (q <= 1) {
-        const i = ((cy - r + y) * px.w + (cx - r + x)) * 4;
-        const light = Math.max(0, 1 - q) * 0.9;
-        px.d[i] = Math.min(255, color[0] * (1 - light * 0.4) + highlight[0] * light * 0.7);
-        px.d[i + 1] = Math.min(255, color[1] * (1 - light * 0.4) + highlight[1] * light * 0.7);
-        px.d[i + 2] = Math.min(255, color[2] * (1 - light * 0.4) + highlight[2] * light * 0.7);
-        px.d[i + 3] = 255;
-      }
-    }
-  }
-  // knot
-  for (let y = 0; y < r * 0.35; y++) for (let x = 0; x < r * 0.5; x++) {
-    const nx = (x - r * 0.25) / (r * 0.25), ny = (y - r * 0.17) / (r * 0.17);
-    if (nx * nx + ny * ny <= 1) {
-      const i = ((cy + r * 1.12 + y) * px.w + (cx - r * 0.25 + x)) * 4;
-      if (i >= 0 && i < px.d.length - 3) { px.d[i] = color[0] * 0.7; px.d[i + 1] = color[1] * 0.7; px.d[i + 2] = color[2] * 0.7; px.d[i + 3] = 255; }
-    }
-  }
-  // string
-  for (let t = 0; t < r * 1.4; t += 0.5) {
-    const sx = Math.round(cx + Math.sin(t * 0.35) * r * 0.12);
-    const sy = Math.round(cy + r * 1.3 + t);
-    const i = (sy * px.w + sx) * 4;
-    if (i >= 0 && i < px.d.length - 3) { px.d[i] = 220; px.d[i + 1] = 220; px.d[i + 2] = 240; px.d[i + 3] = 200; }
-  }
-}
-
-function makeCanvas(w, h) {
-  const d = Buffer.alloc(w * h * 4);
-  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
-    const i = (y * w + x) * 4;
-    const [r, g, b] = sky(x / w, y / h);
-    d[i] = r; d[i + 1] = g; d[i + 2] = b; d[i + 3] = 255;
-  }
-  return { w, h, d };
-}
-
-function star(px, x, y, r, a) {
-  const i = (Math.round(y) * px.w + Math.round(x)) * 4;
-  if (i >= 0 && i < px.d.length - 3) { px.d[i] = 255; px.d[i + 1] = 255; px.d[i + 2] = 255; px.d[i + 3] = a; }
-}
-
-function genIcon(size) {
-  const px = makeCanvas(size, size);
-  for (let s = 0; s < size / 6; s++) star(px, Math.random() * size, Math.random() * size * 0.7, 1, 120 + Math.random() * 120);
-  drawBalloon(px, size * 0.5, size * 0.42, size * 0.26, [255, 109, 225], [255, 230, 250]);
-  return png(size, size, px.d);
-}
-
-function genBanner() {
-  const w = 320, h = 180;
-  const px = makeCanvas(w, h);
-  for (let s = 0; s < 40; s++) star(px, Math.random() * w, Math.random() * h * 0.8, 1, 100 + Math.random() * 130);
-  drawBalloon(px, 60, 70, 34, [255, 109, 225], [255, 230, 250]);
-  drawBalloon(px, 255, 85, 26, [77, 216, 255], [220, 245, 255]);
-  drawBalloon(px, 160, 50, 18, [255, 225, 77], [255, 250, 210]);
-  return png(w, h, px.d);
-}
-
-const sizes = { 'mipmap-mdpi': 48, 'mipmap-hdpi': 72, 'mipmap-xhdpi': 96, 'mipmap-xxhdpi': 144, 'mipmap-xxxhdpi': 192 };
-for (const [dir, size] of Object.entries(sizes)) {
-  const p = path.join(root, 'main', 'res', dir);
-  fs.mkdirSync(p, { recursive: true });
-  fs.writeFileSync(path.join(p, 'ic_launcher.png'), genIcon(size));
-  console.log('wrote', p, size);
-}
-const tvRes = path.join(root, 'tv', 'res', 'drawable');
-fs.mkdirSync(tvRes, { recursive: true });
-fs.writeFileSync(path.join(tvRes, 'banner.png'), genBanner());
-console.log('wrote', tvRes, '320x180');
+const write = async (file, data) => {
+  const f = file.startsWith('public/') ? path.join(root, file) : path.join(res, file);
+  fs.mkdirSync(path.dirname(f), { recursive: true });
+  fs.writeFileSync(f, Buffer.from(await data, 'base64'));
+  console.log('wrote', path.relative(root, f));
+};
+for (const [d, s] of Object.entries({ mdpi: 48, hdpi: 72, xhdpi: 96, xxhdpi: 144, xxxhdpi: 192 })) await write(`main/res/mipmap-${d}/ic_launcher.png`, page.evaluate((n) => window.icon(n), s));
+for (const p of ['back', 'front']) await write(`main/res/drawable-xxxhdpi/ic_${p}.png`, page.evaluate((x) => window.icon(432, x), p));
+await write('public/img/icon.png', page.evaluate(() => window.icon(128))); // browser tab, home screen shortcut
+await write('tv/res/drawable-xhdpi/banner.png', page.evaluate(() => window.banner(1)));
+await write('tv/res/drawable-xxxhdpi/banner.png', page.evaluate(() => window.banner(2)));
+await browser.close();

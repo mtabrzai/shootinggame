@@ -1,40 +1,29 @@
 #!/usr/bin/env bash
-# Runs the smoke suite + page E2E against BOTH the Node server and the Java MiniServer (JVM).
+# All tests: rules, tilt maths, Node/Java parity, then network and browser tests against BOTH servers.
+# Needs Node 20+, a JDK 17+ (javac) and Google Chrome.
 set -uo pipefail
 cd "$(dirname "$0")/.."
-ROOT="$PWD"
-TOOLS="$ROOT/.build-tools"
-export JAVA_HOME="${JAVA_HOME:-$TOOLS/jdk}"
-[ -x "$JAVA_HOME/bin/java" ] || { echo "JDK missing — run scripts/build-apks.sh first"; exit 1; }
-export PATH="$JAVA_HOME/bin:$PATH"
-
-mkdir -p /tmp/bb-classes
-javac -d /tmp/bb-classes android/app/src/main/java/com/mtabrzai/shootinggame/Json.java \
-  android/app/src/main/java/com/mtabrzai/shootinggame/Game.java \
-  android/app/src/main/java/com/mtabrzai/shootinggame/MiniServer.java || exit 1
-
+source test/serve.sh
+if [ -z "${JAVA_HOME:-}" ] && [ -d .build-tools/jdk ]; then export JAVA_HOME="$PWD/.build-tools/jdk"; fi
+[ -n "${JAVA_HOME:-}" ] && export PATH="$JAVA_HOME/bin:$PATH"
+command -v javac > /dev/null || { echo "No JDK found: install one (17 or newer) or run scripts/build-apks.sh once"; exit 1; }
+[ -d node_modules ] || npm ci --no-audit --no-fund
 fail=0
-run_suite() { # name port room logfile
-  local name=$1 port=$2 room=$3 log=$4
-  echo "=== $name (room=$room) ==="
-  BASE="http://127.0.0.1:$port" ROOM="$room" node test/smoke.mjs || fail=1
-  BASE="http://127.0.0.1:$port" ROOM="$room" node test/pages.mjs || fail=1
-}
+step() { echo; echo "=== $1 ==="; shift; "$@" || fail=1; }
 
-# Node server
-PORT=8899 nohup node server.js > /tmp/bb-node.log 2>&1 & NODE_PID=$!
-sleep 1.2
-ROOM=$(grep -o 'room=[A-Z0-9]*' /tmp/bb-node.log | cut -d= -f2)
-run_suite "node server.js" 8899 "$ROOM" /tmp/bb-node.log
-kill $NODE_PID 2>/dev/null
-sleep 0.6
-
-# Java MiniServer on the JVM
-java -cp /tmp/bb-classes com.mtabrzai.shootinggame.MiniServer 8898 public "Java TV" > /tmp/bb-java.log 2>&1 & JAVA_PID=$!
-sleep 1.5
-ROOM=$(grep -o 'room=[A-Z0-9]*' /tmp/bb-java.log | cut -d= -f2)
-run_suite "java MiniServer" 8898 "$ROOM" /tmp/bb-java.log
-kill $JAVA_PID 2>/dev/null
-
-[ $fail -eq 0 ] && echo "ALL SUITES PASSED" || echo "FAILURES PRESENT"
+step "rules" node test/rules.mjs
+compile_java || exit 1
+step "tilt maths" java -cp "$CLASSES" com.mtabrzai.shootinggame.TiltTest
+step "Node and Java play the same game" node test/parity.mjs "$CLASSES"
+for kind in node java; do
+  port=$([ $kind = node ] && echo 8899 || echo 8898)
+  start_server $kind $port || { fail=1; continue; }
+  export BASE="http://127.0.0.1:$port" ROOM
+  step "network, $kind server" node test/smoke.mjs
+  step "pages in Chrome, $kind server" node test/pages.mjs
+  stop_server
+  step "TV app closed and reopened, $kind server" node test/restart.mjs $kind $port "$CLASSES"
+done
+echo
+[ $fail = 0 ] && echo "ALL TESTS PASSED" || echo "SOME TESTS FAILED"
 exit $fail

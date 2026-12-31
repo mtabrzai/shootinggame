@@ -9,9 +9,8 @@ android {
     defaultConfig {
         minSdk 24
         targetSdk 34
-        versionCode 1
-        versionName '1.0'
-        resValue 'string', 'app_name', 'Balloon Blitz'
+        versionCode 2
+        versionName '2.0'
     }
 
     flavorDimensions 'device'
@@ -42,10 +41,15 @@ android {
     buildFeatures {
         buildConfig true
     }
+
+    lint {
+        // Using something Fire OS 6 (API 25) does not have crashes there, so it stops the build here.
+        fatal 'NewApi'
+    }
 }
 
 // Bundle the shared web layer (repo-root public/) into the TV APK assets.
-tasks.register('copyWeb', Copy) {
+tasks.register('copyWeb', Sync) {
     from new File(rootDir, '../public')
     into 'src/tv/assets/web'
 }

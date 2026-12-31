@@ -4,73 +4,103 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
 <title>Balloon Blitz TV</title>
+<link rel="icon" type="image/png" href="img/icon.png">
 <link rel="stylesheet" href="css/style.css">
+<link rel="stylesheet" href="css/tv.css">
 </head>
 <body>
-<canvas id="game"></canvas>
+<div id="stage">
+  <canvas id="game"></canvas>
 
-<!-- HUD -->
-<div id="hud" hidden>
-  <div class="hud-left">
-    <div id="hud-score">0</div>
-    <div id="hud-best">BEST 0</div>
-  </div>
-  <div class="hud-mid">
-    <div id="hud-wave">WAVE 1</div>
-    <div id="hud-lives"></div>
-    <div id="hud-combo" hidden></div>
-  </div>
-  <div class="hud-right">
+  <!-- score, wave, lives, combo, players -->
+  <div id="hud" hidden>
+    <div class="hud-left">
+      <div class="hud-label">SCORE</div>
+      <div id="hud-score">0</div>
+      <div id="hud-best">BEST 0</div>
+    </div>
+    <div class="hud-mid">
+      <div id="hud-wave">WAVE 1</div>
+      <div id="hud-lives"></div>
+      <div id="hud-combo" hidden><b id="combo-mult">x2</b><span id="combo-n">3 COMBO</span><i><em id="combo-bar"></em></i></div>
+    </div>
     <div id="hud-players"></div>
-    <div id="hud-mute" title="mute">&#128266;</div>
   </div>
-</div>
 
-<!-- Lobby -->
-<div id="lobby" class="overlay">
-  <div class="lobby-card">
-    <div class="logo">BALLOON<span>BLITZ</span></div>
-    <div class="logo-sub">connect your phone to play</div>
-    <div class="room-label">ROOM CODE</div>
-    <div id="room-code">····</div>
-    <div id="tv-name" class="tv-name"></div>
-    <div id="lobby-players" class="players"></div>
-    <div class="hint">Open <b>Balloon Blitz Remote</b> on your phone (same Wi-Fi),<br>it finds this TV automatically &mdash; enter the code above.<br><span class="dim">TV remote: &#9664; &#9654; aim &nbsp; OK fire &nbsp; MENU reconnect</span></div>
+  <!-- lobby: the cannon stays visible underneath, so players can try their tilt -->
+  <div id="lobby" class="overlay">
+    <div class="logo" aria-label="Balloon Blitz"><span>B</span><span>A</span><span>L</span><span>L</span><span>O</span><span>O</span><span>N</span><u></u><span>B</span><span>L</span><span>I</span><span>T</span><span>Z</span></div>
+    <div class="lobby-row">
+      <div class="card how">
+        <div class="card-title">PLAY WITH YOUR PHONE</div>
+        <p><b>1</b> Same Wi-Fi as this TV</p>
+        <p><b>2</b> Open <strong>Balloon Blitz Remote</strong></p>
+        <p><b>3</b> Tap <strong id="tv-name">this TV</strong></p>
+        <p><b>4</b> Enter the room code</p>
+      </div>
+      <div class="card code">
+        <div class="card-title">ROOM CODE</div>
+        <div id="room-code">&middot;&middot;&middot;&middot;</div>
+      </div>
+      <div class="card scan" id="scan" hidden>
+        <div class="card-title">NO APP? SCAN THIS</div>
+        <canvas id="qr" width="10" height="10"></canvas>
+        <div id="tv-addr"></div>
+      </div>
+    </div>
+    <div id="lobby-players"></div>
+    <div id="lobby-hint"></div>
   </div>
-</div>
-
-<!-- Countdown -->
-<div id="countdown" class="overlay" hidden><div id="cd-num">3</div></div>
-
-<!-- Wave banner -->
-<div id="banner" class="overlay" hidden><div id="banner-txt"></div><div id="banner-sub"></div></div>
-
-<!-- Pause -->
-<div id="pause" class="overlay" hidden><div class="panel-title">PAUSED</div><div class="hint">press OK / tap SHOOT to resume</div></div>
-
-<!-- Game over -->
-<div id="over" class="overlay" hidden>
-  <div class="over-card">
-    <div class="panel-title big">GAME OVER</div>
-    <div id="over-winner" class="over-winner"></div>
-    <div id="over-stats" class="over-stats"></div>
-    <div id="over-best" class="over-best"></div>
-    <div class="hint pulse">press OK / tap SHOOT on your phone to play again</div>
+  <div id="legend">
+    <div><canvas data-art="normal"></canvas><b>10</b></div>
+    <div><canvas data-art="gold"></canvas><b>50</b></div>
+    <div><canvas data-art="heart"></canvas><b>+1 life</b></div>
+    <div><canvas data-art="bomb"></canvas><b class="bad">Don't shoot!</b></div>
   </div>
-</div>
+  <div id="keys"><b>TV remote</b><br>&#9664; &#9654; aim &nbsp;&middot;&nbsp; OK shoot<br>UP sound &nbsp;&middot;&nbsp; BACK pause</div>
 
-<!-- Manual room entry (browser dev / fallback) -->
-<div id="room-entry" class="overlay" hidden>
-  <div class="lobby-card">
-    <div class="logo">BALLOON<span>BLITZ</span></div>
-    <div class="logo-sub">enter the room code shown on the TV</div>
-    <input id="room-input" maxlength="4" placeholder="ABCD" autocomplete="off">
-    <button id="room-go">CONNECT</button>
-    <div id="room-err" class="err"></div>
+  <div id="countdown" class="overlay" hidden><div id="cd-num">3</div></div>
+
+  <div id="banner" hidden><div id="banner-txt"></div><div id="banner-sub"></div></div>
+
+  <div id="pause" class="overlay dim" hidden>
+    <div class="panel-title">PAUSED</div>
+    <div id="pause-why"></div>
+    <div class="room-chip">ROOM CODE <b id="pause-room"></b></div>
+    <div class="hint pulse">Press SHOOT or OK to carry on</div>
+    <div class="hint small">BACK returns to the lobby</div>
   </div>
+
+  <div id="over" class="overlay dim" hidden>
+    <div class="card over-card">
+      <div class="panel-title over-title">GAME OVER</div>
+      <div id="over-record" hidden>NEW RECORD!</div>
+      <div id="over-score">0</div>
+      <div id="over-stats"></div>
+      <div id="over-players"></div>
+      <div id="over-hint" class="hint pulse">Press SHOOT or OK to play again</div>
+    </div>
+  </div>
+
+  <!-- only for a second screen that is not the TV itself -->
+  <div id="room-entry" class="overlay dim" hidden>
+    <div class="card">
+      <div class="card-title">ENTER THE ROOM CODE SHOWN ON THE TV</div>
+      <input id="room-input" maxlength="4" placeholder="CODE" autocomplete="off" spellcheck="false">
+      <button id="room-go">CONNECT</button>
+      <div id="room-err"></div>
+    </div>
+  </div>
+
+  <div id="toasts"></div>
+  <div id="link" hidden>Reconnecting&hellip;</div>
+  <div id="hud-mute" title="sound"></div>
 </div>
 
 <script src="js/proto.js"></script>
+<script src="js/art.js"></script>
+<script src="js/audio.js"></script>
+<script src="js/qr.js"></script>
 <script src="js/game.js"></script>
 </body>
 </html>
