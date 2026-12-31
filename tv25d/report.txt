@@ -1,0 +1,56 @@
+Android 7.1.1 API 25 | size Physical size: 1920x1080 Physical density: 320 | webview versionName=55.0.2883.91
+Success
+old version log: 12-31 10:45:49.679  1609  1639 E VoldConnector: Error handling '662 /cache -1 -1': java.lang.NullPointerException: Attempt to invoke virtual method 'void android.os.DropBoxManager.addText(java.lang.String, java.lang.String)' on a null object reference
+12-31 10:45:49.680  1609  1639 E VoldConnector: Error handling '662 /data -1 -1': java.lang.NullPointerException: Attempt to invoke virtual method 'void android.os.DropBoxManager.addText(java.lang.String, java.lang.String)' on a null object reference
+12-31 10:45:52.628  2032  2032 E SQLiteDatabase: 	at java.lang.reflect.Method.invoke(Native Method)
+12-31 10:45:52.647  2032  2032 W System.err: 	at java.lang.reflect.Method.invoke(Native Method)
+12-31 10:45:55.312  2387  2387 D StrictMode: 	at java.lang.reflect.Method.invoke(Native Method)
+release: Success
+Starting: Intent { cmp=com.mtabrzai.shootinggame.tv/com.mtabrzai.shootinggame.MainActivity }
+crash / console lines: none
+debug: Success
+page http://127.0.0.1:8772/?room=…
+PASS  lobby shows a room code
+RESTARTED after 1.5s 1798714023511 ···· -> 1798714023511 JRWW process 3419 -> 3419
+12-31 10:47:02.667  1609  1665 I InputReader: Reconfiguring input devices.  changes=0x00000010
+12-31 10:47:03.006  1609  2283 I ActivityManager: START u0 {flg=0x10000000 cmp=com.mtabrzai.shootinggame.tv/com.mtabrzai.shootinggame.MainActivity} from uid 2000 on display 0
+12-31 10:47:03.066  2494  3227 W PhenotypeController: Failed to registerInternal to Phenotype. Will retry when ConfigurationState gets recreated.
+12-31 10:47:03.107  1609  1854 I ActivityManager: Start proc 3419:com.mtabrzai.shootinggame.tv/u0a46 for activity com.mtabrzai.shootinggame.tv/com.mtabrzai.shootinggame.MainActivity
+12-31 10:47:03.147  3419  3419 W System  : ClassLoader referenced unknown path: /data/app/com.mtabrzai.shootinggame.tv-1/lib/x86
+12-31 10:47:03.166  3419  3419 I WebViewFactory: Loading com.google.android.webview version 55.0.2883.91 (code 288309110)
+12-31 10:47:04.041  1609  1641 I ActivityManager: Displayed com.mtabrzai.shootinggame.tv/com.mtabrzai.shootinggame.MainActivity: +955ms
+12-31 10:47:07.195  3419  3432 W AudioSystem: AudioFlinger server died!
+12-31 10:47:07.195  3419  3432 W AudioSystem: AudioPolicyService server died!
+12-31 10:47:07.195  1312  1312 I ServiceManager: service 'media.audio_flinger' died
+12-31 10:47:07.195  1312  1312 I ServiceManager: service 'media.audio_policy' died
+12-31 10:47:07.195  1312  1312 I ServiceManager: service 'media.radio' died
+12-31 10:47:07.195  1312  1312 I ServiceManager: service 'media.sound_trigger_hw' died
+12-31 10:47:07.196  1609  2284 W AudioSystem: AudioFlinger server died!
+12-31 10:47:07.196  1609  1701 E AudioService: Audioserver died.
+12-31 10:47:07.201  1609  2284 W AudioSystem: AudioPolicyService server died!
+12-31 10:47:07.351  3491  3491 I APM::ConfigParsingUtils: loadAudioPolicyConfig() loaded /system/etc/audio_policy.conf
+12-31 10:47:08.448  3419  3431 W AudioSystem: AudioPolicyService server died!
+12-31 10:47:08.448  3419  3432 W AudioSystem: AudioFlinger server died!
+12-31 10:47:08.448  1609  1632 W AudioSystem: AudioFlinger server died!
+12-31 10:47:08.448  1609  1678 W AudioSystem: AudioPolicyService server died!
+12-31 10:47:08.448  1312  1312 I ServiceManager: service 'media.audio_flinger' died
+12-31 10:47:08.448  1312  1312 I ServiceManager: service 'media.audio_policy' died
+12-31 10:47:08.448  1312  1312 I ServiceManager: service 'media.radio' died
+12-31 10:47:08.448  1312  1312 I ServiceManager: service 'media.sound_trigger_hw' died
+12-31 10:47:08.448  1609  1701 E AudioService: Audioserver died.
+12-31 10:47:08.949  1609  1701 E AudioService: Audioserver died.
+viewport [960,540,2,1920,"Chrome/55.0.2883.91"]
+PASS  the page is connected to the server
+PASS  QR code shown   "10.0.2.15:8772"
+pictures per second (software rendering): 7
+graphics GLES: Google (Google Inc.), Android Emulator OpenGL ES Translator (Google SwiftShader), OpenGL ES 3.0 (OpenGL ES 3.0 SwiftShader 4.0.0.1) | memory ERR
+drawing warnings: none
+pixels the page itself reads back: {"game":[1440,810,94,97,139],"qr":[245,255,255,255]}
+PASS  OK on the remote starts a game
+PASS  BACK pauses
+PASS  OK resumes
+PASS  going to the home screen pauses the game
+FAIL  still connected after half a minute of silence
+PASS  BACK twice in the lobby leaves the app
+crash / console lines: 12-31 10:47:47.784  3791  3800 I AndroidRuntime: NOTE: attach of thread 'Binder:3791_1' failed
+done
