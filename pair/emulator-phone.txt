@@ -1,0 +1,39 @@
+   |   androidboot.hardware.vulkan=ranchu
+INFO         |   androidboot.logcat=*:V
+INFO         |   androidboot.opengles.version=196608
+INFO         |   androidboot.qemu=1
+INFO         |   androidboot.qemu.adb.pubkey=QAAAABdR+edZCe9ucIzpD125L6Eq9GQXGu3SNLfj+1lOjXqj4cl9pID1S/71sUARh8WPeTcwzJTed/9Ym/TmXfV7d0Bm/PIEfR2ktb+w+SPRTs8RNyRNKzvCimHjgpSDNx7WipcYYTIvLpR7yS++xEur3ZN90WemiB/aEPYfcTWHUCwgXi7z85CZJFGYMvtVjdjmyuqBMWzgw/A2+deyY1lxwyZ9EUrbDotjbyrxbJrrDEHaZ9qFAYTjblntBbXfLcz1hLDqFl3TlRSB15JF6lcvPKyYy9oUnkWJxbkdFwMG4FI3RHQAz5r4kRsRVnNKOR1mmxDkwwg0MsQPrgUYksGBVkINkVD5QHpSShCj6Wet3vyKFlB3ayaBCsFRNzMJmn4h4ysOBZo9HiSJeWah7f/VDc+NNodwb18bAZcVhTATwuBluFMDWdqrezPmxdgpLVouytx3Pq862rtzEpq3YD4Lox1oswu1rdVBtPRrT0u/VIPBO4bJ/eDHNcWz/UiYPqzvv6eUY9SjS1OLxWDKJA2eluL+m1nvIhopqk5UXXr0qHxaK9ppllz4kBwB4WaAv395RXEqOYs0tmAdyHfDfAwtKHjF/+8xYaKtx6INtkKH/CE5RGDzkwX2JRsVXedhllIrD4BAz9876Zs/wmI2lZvjQ5sGICgW7draRJf4AbztTbI5r2wD0wEAAQA= runner@unknown
+INFO         |   androidboot.qemu.avd_name=phone
+INFO         |   androidboot.qemu.camera_hq_edge_processing=0
+INFO         |   androidboot.qemu.camera_protocol_ver=1
+INFO         |   androidboot.qemu.cpuvulkan.version=4206592
+INFO         |   androidboot.qemu.gltransport.drawFlushInterval=800
+INFO         |   androidboot.qemu.gltransport.name=pipe
+INFO         |   androidboot.qemu.hwcodec.avcdec=2
+INFO         |   androidboot.qemu.hwcodec.hevcdec=2
+INFO         |   androidboot.qemu.hwcodec.vpxdec=2
+INFO         |   androidboot.qemu.settings.system.screen_off_timeout=2147483647
+INFO         |   androidboot.qemu.skin=1080x2400
+INFO         |   androidboot.qemu.virtiowifi=1
+INFO         |   androidboot.qemu.vsync=60
+INFO         |   androidboot.serialno=EMULATOR37X3X10X0
+INFO         |   androidboot.vbmeta.digest=8bee4f6105b6acd7de887b1ee6629ab07066df02ee9bbca07663adffdad97fc1
+INFO         |   androidboot.vbmeta.hash_alg=sha256
+INFO         |   androidboot.vbmeta.size=6656
+INFO         |   androidboot.veritymode=enforcing
+WARNING: cannnot unmap ptr 0x7fd31b801000 as it is in the protected range from 0x7fd25b800000 to 0x7fd31ba00000
+INFO         | Monitoring duration of emulator setup.
+INFO         | Successfully initialized netsim WiFi
+INFO         | Activated packet streamer for bluetooth emulation
+INFO         | Setting display: 0 configuration to: 1080x2400, dpi: 420x420 
+INFO         | setDisplayActiveConfig: id:0, 1080x2400
+INFO         | emulatorSetupEnvironment: Environment scene is not required
+USER_INFO    | Emulator is performing a full startup. This may take upto two minutes, or more.
+INFO         | Boot completed in 36363 ms
+INFO         | Increasing screen off timeout, logcat buffer size to 2M.
+ERROR        | Failed to find ColorBuffer: 120
+ERROR        | Failed to bind to texture: invalid color buffer.
+ERROR        | Failed to find ColorBuffer: 137
+ERROR        | Failed to bind to texture: invalid color buffer.
+ERROR        | Failed to find ColorBuffer: 144
+ERROR        | Failed to bind to texture: invalid color buffer.

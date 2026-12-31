@@ -1,0 +1,16 @@
+TV: Android 11 | phone: Android 14
+install Success Success
+PASS  the TV app runs its game   "Z585"
+PASS  the phone app opens the TV's page
+PASS  tapping in the room code joins the game   ["Player 1"]
+PASS  leaning the phone right turns the cannon right   80
+PASS  leaning it left turns the cannon left   -26.57
+PASS  the SHOOT button is there   [1945,638]
+PASS  SHOOT starts the game   1
+PASS  holding SHOOT keeps firing   {"shots":32,"pops":1,"score":10}
+PASS  the TV app is opened again   "Z585"
+PASS  with the same room code
+PASS  and the phone is back without touching it   ["Player 1"]
+PASS  no crashes on the TV   []
+PASS  no crashes on the phone   []
+done
